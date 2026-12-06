@@ -29,7 +29,14 @@ public sealed record JournalEntry(
     string Message,
     IReadOnlyDictionary<string, string>? Parameters = null,
     OperationBackup? Backup = null,
-    string? Title = null);
+    string? Title = null)
+{
+    /// <summary>Same transaction, same operation and same parameters: one plan item, even when a plan uses an operation twice.</summary>
+    public bool SameItem(JournalEntry other) =>
+        TransactionId == other.TransactionId && OperationId == other.OperationId &&
+        (Parameters?.Count ?? 0) == (other.Parameters?.Count ?? 0) &&
+        (Parameters ?? new Dictionary<string, string>()).All(kv => other.Parameters is not null && other.Parameters.TryGetValue(kv.Key, out var v) && v == kv.Value);
+}
 
 public interface IJournal
 {

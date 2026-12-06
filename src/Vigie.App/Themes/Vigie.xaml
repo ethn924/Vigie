@@ -1,0 +1,93 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:Vigie.App.Converters"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+
+    <!-- Status colours: one meaning each, used everywhere (scores, coverage, findings). -->
+    <SolidColorBrush x:Key="GoodBrush" Color="#2BB673" />
+    <SolidColorBrush x:Key="WarnBrush" Color="#F2B33D" />
+    <SolidColorBrush x:Key="BadBrush" Color="#EF5350" />
+    <SolidColorBrush x:Key="InfoBrush" Color="#4FA3F7" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#8A8F98" />
+    <SolidColorBrush x:Key="VigieAccentBrush" Color="#14B8A6" />
+    <LinearGradientBrush x:Key="VigieGradientBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#14B8A6" />
+        <GradientStop Offset="1" Color="#2563EB" />
+    </LinearGradientBrush>
+
+    <c:BoolToVisibilityConverter x:Key="BoolToVisibility" />
+    <c:BoolToVisibilityConverter x:Key="InverseBoolToVisibility" Invert="True" />
+    <c:NullToVisibilityConverter x:Key="NullToCollapsed" />
+    <c:NullToVisibilityConverter x:Key="NotNullToCollapsed" Invert="True" />
+    <c:SeverityToBrushConverter x:Key="SeverityToBrush" />
+    <c:CoverageToBrushConverter x:Key="CoverageToBrush" />
+    <c:ScoreToBrushConverter x:Key="ScoreToBrush" />
+    <c:EnumLabelConverter x:Key="EnumLabel" />
+    <c:CountToVisibilityConverter x:Key="CountToVisibility" />
+    <c:CountToVisibilityConverter x:Key="ZeroToVisibility" Invert="True" />
+
+    <!-- A surface for a group of related content. -->
+    <Style x:Key="Card" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="16" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Margin" Value="0,0,0,4" />
+    </Style>
+
+    <Style x:Key="PageSubtitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,0,0,16" />
+    </Style>
+
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+
+    <Style x:Key="Caption" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="Body" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="BigNumber" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="30" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
+
+    <!-- Small coloured tag (class of a recommendation, coverage state...). -->
+    <Style x:Key="Pill" TargetType="Border">
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+    </Style>
+
+    <Style x:Key="PageScroll" TargetType="ScrollViewer">
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Padding" Value="24,16,24,24" />
+    </Style>
+</ResourceDictionary>

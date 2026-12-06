@@ -4,7 +4,8 @@ using Microsoft.Win32;
 
 namespace Vigie.Collectors.Machine;
 
-public sealed record GameInfo(string Name, string Launcher, string? InstallPath, string? Executable);
+/// <summary>An installed game. <paramref name="ExecutableGuessed"/>: the launcher does not name the executable; Vigie picked the largest program of the game folder.</summary>
+public sealed record GameInfo(string Name, string Launcher, string? InstallPath, string? Executable, bool ExecutableGuessed = false);
 
 public sealed record GpuPreference(string Executable, int Preference)
 {
@@ -100,7 +101,9 @@ public static partial class GamingState
                         continue;
                     }
 
-                    sink.Add(new GameInfo(name, "Steam", dir is null ? null : Path.Combine(lib, "common", dir), null));
+                    var path = dir is null ? null : Path.Combine(lib, "common", dir);
+                    var exe = GuessExecutable(path);
+                    sink.Add(new GameInfo(name, "Steam", path, exe, exe is not null));
                 }
             }
         }
@@ -127,10 +130,18 @@ public static partial class GamingState
                 var name = r.TryGetProperty("DisplayName", out var n) ? n.GetString() : null;
                 var loc = r.TryGetProperty("InstallLocation", out var l) ? l.GetString() : null;
                 var exe = r.TryGetProperty("LaunchExecutable", out var e) ? e.GetString() : null;
-                if (name is not null)
+                var categories = r.TryGetProperty("AppCategories", out var c) && c.ValueKind == JsonValueKind.Array
+                    ? c.EnumerateArray().Select(x => x.GetString() ?? string.Empty).ToList()
+                    : null;
+                if (name is null || (categories is not null && !categories.Contains("games", StringComparer.OrdinalIgnoreCase)))
                 {
-                    sink.Add(new GameInfo(name, "Epic Games", loc, loc is null || exe is null ? null : Path.Combine(loc, exe)));
+                    // Engine plugins and tools are listed in the same folder: only games are kept.
+                    continue;
                 }
+
+                var full = loc is null || exe is null ? null : Path.Combine(loc, exe);
+                var guessed = full is null || !File.Exists(full) ? GuessExecutable(loc) : null;
+                sink.Add(new GameInfo(name, "Epic Games", loc, guessed ?? full, guessed is not null));
             }
             catch (Exception ex) when (ex is JsonException or IOException)
             {
@@ -178,6 +189,36 @@ public static partial class GamingState
             {
                 // Protected folder: skip.
             }
+        }
+    }
+
+    private static readonly string[] NotTheGame =
+    [
+        "crash", "redist", "setup", "unins", "vcredist", "vc_redist", "dxsetup", "directx", "dotnet", "easyanticheat", "eac_", "beservice",
+        "battleye", "cefprocess", "helper", "report", "upload", "update", "prereq", "installer", "dxwebsetup", "touchup", "cleanup",
+    ];
+
+    /// <summary>The largest program in the game folder (4 levels deep), ignoring installers, crash reporters and anti-cheat services.</summary>
+    internal static string? GuessExecutable(string? folder)
+    {
+        if (folder is null || !Directory.Exists(folder))
+        {
+            return null;
+        }
+
+        try
+        {
+            var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true };
+            return Directory.EnumerateFiles(folder, "*.exe", options)
+                .Where(f => !NotTheGame.Any(n => Path.GetFileName(f).Contains(n, StringComparison.OrdinalIgnoreCase)))
+                .Where(f => !f.Contains(@"\_CommonRedist\", StringComparison.OrdinalIgnoreCase) && !f.Contains(@"\Redist\", StringComparison.OrdinalIgnoreCase))
+                .Select(f => new FileInfo(f))
+                .OrderByDescending(f => f.Length)
+                .FirstOrDefault()?.FullName;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
         }
     }
 

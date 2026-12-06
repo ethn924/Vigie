@@ -23,7 +23,10 @@ public sealed record StartupEntry(string Name, string Command, StartupLocation L
     public bool NeedsAdmin => Location is StartupLocation.RunLocalMachine or StartupLocation.RunLocalMachine32 or StartupLocation.StartupFolderCommon;
 }
 
-public sealed record ServiceInfo(string Name, string DisplayName, string State, string StartMode, bool DelayedStart, string? Path, string? Account, string? Description, bool Critical, bool Microsoft);
+public sealed record ServiceInfo(string Name, string DisplayName, string State, string StartMode, bool DelayedStart, string? Path, string? Account, string? Description, bool Critical, bool Microsoft)
+{
+    public bool IsRunning => State == "En cours";
+}
 
 public sealed record InstalledApp(string Name, string? Version, string? Publisher, DateTimeOffset? InstalledOn, long? SizeBytes, string Scope, string? UninstallCommand, string? InstallLocation);
 

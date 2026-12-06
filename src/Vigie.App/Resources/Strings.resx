@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Nav_Dashboard" xml:space="preserve"><value>Tableau de bord</value></data>
+  <data name="Nav_Optimize" xml:space="preserve"><value>Optimiser</value></data>
+  <data name="Nav_Hardware" xml:space="preserve"><value>Matériel</value></data>
+  <data name="Nav_Coverage" xml:space="preserve"><value>Couverture</value></data>
+  <data name="Nav_Diagnostics" xml:space="preserve"><value>Diagnostic</value></data>
+  <data name="Nav_Startup" xml:space="preserve"><value>Démarrage et applications</value></data>
+  <data name="Nav_Gaming" xml:space="preserve"><value>Jeu</value></data>
+  <data name="Nav_Network" xml:space="preserve"><value>Réseau</value></data>
+  <data name="Nav_Maintenance" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="Nav_Security" xml:space="preserve"><value>Sécurité</value></data>
+  <data name="Nav_Benchmarks" xml:space="preserve"><value>Benchmarks</value></data>
+  <data name="Nav_History" xml:space="preserve"><value>Historique</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Paramètres</value></data>
+  <data name="Common_Analyze" xml:space="preserve"><value>Analyser</value></data>
+  <data name="Common_Reanalyze" xml:space="preserve"><value>Relancer l'analyse</value></data>
+  <data name="Common_Simulate" xml:space="preserve"><value>Simulation (aucun changement réel)</value></data>
+  <data name="Common_Apply" xml:space="preserve"><value>Appliquer</value></data>
+  <data name="Common_Cancel" xml:space="preserve"><value>Annuler</value></data>
+  <data name="Common_Close" xml:space="preserve"><value>Fermer</value></data>
+  <data name="Common_Undo" xml:space="preserve"><value>Défaire</value></data>
+  <data name="Common_Export" xml:space="preserve"><value>Exporter</value></data>
+  <data name="Common_Refresh" xml:space="preserve"><value>Actualiser</value></data>
+  <data name="Common_ShowSensitive" xml:space="preserve"><value>Afficher les données sensibles</value></data>
+  <data name="Common_NoData" xml:space="preserve"><value>Non disponible</value></data>
+  <data name="Common_Source" xml:space="preserve"><value>Source</value></data>
+  <data name="Common_Evidence" xml:space="preserve"><value>Preuves</value></data>
+  <data name="Optimize_Button" xml:space="preserve"><value>Optimiser mon PC au maximum</value></data>
+  <data name="App_Tagline" xml:space="preserve"><value>Diagnostic, optimisation et maintenance, sans magie et sans risque caché.</value></data>
+  <data name="Coverage_Detected" xml:space="preserve"><value>Détectée</value></data>
+  <data name="Coverage_Partial" xml:space="preserve"><value>Partielle</value></data>
+  <data name="Coverage_NotAvailable" xml:space="preserve"><value>Non disponible</value></data>
+  <data name="Coverage_NotSupported" xml:space="preserve"><value>Non prise en charge</value></data>
+  <data name="Coverage_ReadError" xml:space="preserve"><value>Erreur de lecture</value></data>
+  <data name="Reliability_High" xml:space="preserve"><value>Fiabilité élevée</value></data>
+  <data name="Reliability_Medium" xml:space="preserve"><value>Fiabilité moyenne</value></data>
+  <data name="Reliability_Low" xml:space="preserve"><value>Fiabilité faible</value></data>
+  <data name="RecommendationClass_Safe" xml:space="preserve"><value>Sécurisée</value></data>
+  <data name="RecommendationClass_Moderate" xml:space="preserve"><value>Modérée</value></data>
+  <data name="RecommendationClass_Advanced" xml:space="preserve"><value>Avancée</value></data>
+  <data name="RecommendationClass_NotRecommended" xml:space="preserve"><value>Déconseillée</value></data>
+  <data name="RecommendationClass_NotApplicable" xml:space="preserve"><value>Non applicable</value></data>
+  <data name="RecommendationClass_NoImprovementExpected" xml:space="preserve"><value>Aucune amélioration attendue</value></data>
+  <data name="RecommendationCategory_Performance" xml:space="preserve"><value>Performance</value></data>
+  <data name="RecommendationCategory_Stability" xml:space="preserve"><value>Stabilité</value></data>
+  <data name="RecommendationCategory_Power" xml:space="preserve"><value>Consommation</value></data>
+  <data name="RecommendationCategory_Thermal" xml:space="preserve"><value>Température</value></data>
+  <data name="RecommendationCategory_Maintenance" xml:space="preserve"><value>Maintenance</value></data>
+  <data name="RecommendationCategory_Security" xml:space="preserve"><value>Sécurité</value></data>
+  <data name="RiskLevel_None" xml:space="preserve"><value>Aucun risque</value></data>
+  <data name="RiskLevel_Low" xml:space="preserve"><value>Risque faible</value></data>
+  <data name="RiskLevel_Medium" xml:space="preserve"><value>Risque moyen</value></data>
+  <data name="RiskLevel_High" xml:space="preserve"><value>Risque élevé</value></data>
+  <data name="Reversibility_Reversible" xml:space="preserve"><value>Réversible</value></data>
+  <data name="Reversibility_PartiallyReversible" xml:space="preserve"><value>Partiellement réversible</value></data>
+  <data name="Reversibility_Irreversible" xml:space="preserve"><value>Irréversible</value></data>
+  <data name="Reversibility_NoStateChange" xml:space="preserve"><value>Aucun réglage modifié</value></data>
+  <data name="GainLikelihood_Unlikely" xml:space="preserve"><value>Gain peu probable</value></data>
+  <data name="GainLikelihood_Possible" xml:space="preserve"><value>Gain possible</value></data>
+  <data name="GainLikelihood_Likely" xml:space="preserve"><value>Gain probable</value></data>
+  <data name="GainLikelihood_Certain" xml:space="preserve"><value>Gain certain</value></data>
+  <data name="Severity_Info" xml:space="preserve"><value>Information</value></data>
+  <data name="Severity_Low" xml:space="preserve"><value>Faible</value></data>
+  <data name="Severity_Medium" xml:space="preserve"><value>Moyenne</value></data>
+  <data name="Severity_High" xml:space="preserve"><value>Élevée</value></data>
+  <data name="Severity_Critical" xml:space="preserve"><value>Critique</value></data>
+  <data name="Certainty_Confirmed" xml:space="preserve"><value>Confirmé</value></data>
+  <data name="Certainty_Warning" xml:space="preserve"><value>Signe anormal</value></data>
+  <data name="Certainty_Hypothesis" xml:space="preserve"><value>Hypothèse</value></data>
+  <data name="HealthDomain_Cpu" xml:space="preserve"><value>Processeur</value></data>
+  <data name="HealthDomain_Gpu" xml:space="preserve"><value>Carte graphique</value></data>
+  <data name="HealthDomain_Memory" xml:space="preserve"><value>Mémoire</value></data>
+  <data name="HealthDomain_Storage" xml:space="preserve"><value>Stockage</value></data>
+  <data name="HealthDomain_Thermal" xml:space="preserve"><value>Températures</value></data>
+  <data name="HealthDomain_Drivers" xml:space="preserve"><value>Pilotes</value></data>
+  <data name="HealthDomain_System" xml:space="preserve"><value>Système</value></data>
+  <data name="HealthDomain_Network" xml:space="preserve"><value>Réseau</value></data>
+  <data name="HealthDomain_Security" xml:space="preserve"><value>Sécurité</value></data>
+  <data name="ComponentCategory_Cpu" xml:space="preserve"><value>Processeur</value></data>
+  <data name="ComponentCategory_Gpu" xml:space="preserve"><value>Carte graphique</value></data>
+  <data name="ComponentCategory_Memory" xml:space="preserve"><value>Mémoire</value></data>
+  <data name="ComponentCategory_Motherboard" xml:space="preserve"><value>Carte mère</value></data>
+  <data name="ComponentCategory_Storage" xml:space="preserve"><value>Disques</value></data>
+  <data name="ComponentCategory_Volume" xml:space="preserve"><value>Volumes</value></data>
+  <data name="ComponentCategory_Network" xml:space="preserve"><value>Réseau</value></data>
+  <data name="ComponentCategory_Display" xml:space="preserve"><value>Écrans</value></data>
+  <data name="ComponentCategory_Audio" xml:space="preserve"><value>Audio</value></data>
+  <data name="ComponentCategory_Usb" xml:space="preserve"><value>USB</value></data>
+  <data name="ComponentCategory_Input" xml:space="preserve"><value>Périphériques</value></data>
+  <data name="ComponentCategory_Power" xml:space="preserve"><value>Alimentation</value></data>
+  <data name="ComponentCategory_Cooling" xml:space="preserve"><value>Refroidissement</value></data>
+  <data name="ComponentCategory_OperatingSystem" xml:space="preserve"><value>Windows</value></data>
+  <data name="ComponentCategory_Security" xml:space="preserve"><value>Sécurité</value></data>
+  <data name="OptimizeStep_Diagnose" xml:space="preserve"><value>Diagnostic</value></data>
+  <data name="OptimizeStep_Detect" xml:space="preserve"><value>Détection</value></data>
+  <data name="OptimizeStep_Evaluate" xml:space="preserve"><value>Évaluation</value></data>
+  <data name="OptimizeStep_Plan" xml:space="preserve"><value>Plan</value></data>
+  <data name="OptimizeStep_Present" xml:space="preserve"><value>Présentation</value></data>
+  <data name="OptimizeStep_Prepare" xml:space="preserve"><value>Préparation</value></data>
+  <data name="OptimizeStep_Execute" xml:space="preserve"><value>Exécution</value></data>
+  <data name="OptimizeStep_Verify" xml:space="preserve"><value>Vérification</value></data>
+  <data name="OptimizeStep_Report" xml:space="preserve"><value>Bilan</value></data>
+  <data name="TransactionStatus_Committed" xml:space="preserve"><value>Appliquée</value></data>
+  <data name="TransactionStatus_NothingToDo" xml:space="preserve"><value>Rien à faire</value></data>
+  <data name="TransactionStatus_RejectedBeforeChanges" xml:space="preserve"><value>Refusée avant tout changement</value></data>
+  <data name="TransactionStatus_RolledBack" xml:space="preserve"><value>Annulée et restaurée</value></data>
+  <data name="TransactionStatus_RollbackFailed" xml:space="preserve"><value>Retour arrière incomplet</value></data>
+  <data name="TransactionStatus_Cancelled" xml:space="preserve"><value>Interrompue</value></data>
+</root>

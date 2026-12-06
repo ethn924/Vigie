@@ -1,13 +1,128 @@
-﻿using System.Configuration;
-using System.Data;
+﻿using System.Globalization;
+using System.IO;
 using System.Windows;
+using System.Windows.Threading;
+using Vigie.App.Localization;
+using Vigie.App.Services;
 
 namespace Vigie.App;
 
-/// <summary>
-/// Interaction logic for App.xaml
-/// </summary>
 public partial class App : Application
 {
-}
+    private const string InstanceMutex = @"Local\Vigie.App.SingleInstance";
+    private const string ShowEvent = @"Local\Vigie.App.Show";
+    private Mutex? _mutex;
+    private EventWaitHandle? _show;
 
+    protected override void OnStartup(StartupEventArgs e)
+    {
+#if DEBUG
+        var capture = PageCapture.Folder(e.Args);
+#else
+        string? capture = null;
+#endif
+        _mutex = new Mutex(true, capture is null ? InstanceMutex : InstanceMutex + ".Capture", out var first);
+        if (!first)
+        {
+            // Already running: bring that window forward instead of opening a second Vigie.
+            try
+            {
+                EventWaitHandle.OpenExisting(ShowEvent).Set();
+            }
+            catch (WaitHandleCannotBeOpenedException)
+            {
+            }
+
+            Shutdown();
+            return;
+        }
+
+        _show = new EventWaitHandle(false, EventResetMode.AutoReset, capture is null ? ShowEvent : ShowEvent + ".Capture");
+        new Thread(() =>
+        {
+            while (_show.WaitOne())
+            {
+                Dispatcher.BeginInvoke(() => (MainWindow as MainWindow)?.BringToFront());
+            }
+        }) { IsBackground = true, Name = "Vigie show request" }.Start();
+
+        DispatcherUnhandledException += OnUnhandled;
+        AppDomain.CurrentDomain.UnhandledException += (_, a) => Log("Erreur fatale", a.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, a) =>
+        {
+            Log("Tâche non observée", a.Exception);
+            a.SetObserved();
+        };
+
+        var services = AppServices.Current;
+        Loc.Culture = CultureInfo.GetCultureInfo(services.Settings.Language);
+        Thread.CurrentThread.CurrentUICulture = Loc.Culture;
+        CultureInfo.DefaultThreadCurrentUICulture = Loc.Culture;
+
+        base.OnStartup(e);
+        services.ServiceClient.Start();
+        services.Monitor.Start();
+
+        var window = new MainWindow();
+        MainWindow = window;
+#if DEBUG
+        if (capture is not null)
+        {
+            PageCapture.Prepare(window);
+            window.Loaded += async (_, _) => await PageCapture.RunAsync(window, capture);
+            window.Show();
+            return;
+        }
+#endif
+        window.Show();
+
+        if (services.Settings.AnalyzeOnStart)
+        {
+            _ = services.Analysis.AnalyzeAsync().ContinueWith(t => Log("Analyse au démarrage", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try
+        {
+            AppServices.Current.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log("Fermeture", ex);
+        }
+
+        _mutex?.Dispose();
+        base.OnExit(e);
+    }
+
+    private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        Log("Erreur d'interface", e.Exception);
+        e.Handled = true;
+        System.Windows.MessageBox.Show(
+            $"Une erreur inattendue s'est produite : {e.Exception.Message}\n\nAucune modification n'est appliquée sans votre confirmation. Le détail est enregistré dans le journal de Vigie.",
+            "Vigie", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    public static void Log(string context, Exception? ex)
+    {
+        if (ex is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var dir = AppServices.Current.Paths.Logs;
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, $"vigie-{DateTime.Now:yyyyMMdd}.log"),
+                $"{DateTimeOffset.Now:O} [{context}] {ReportExporter.Mask(ex.ToString(), false)}{Environment.NewLine}");
+        }
+        catch (Exception)
+        {
+            // Logging must never crash the app.
+        }
+    }
+}

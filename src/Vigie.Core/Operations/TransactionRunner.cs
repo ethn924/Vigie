@@ -233,7 +233,7 @@ public sealed class TransactionRunner(IOperationCatalog catalog, IJournal journa
             return StepResult.Fail("Modification irréversible.");
         }
 
-        var undone = journal.ReadAll().Any(e => e.TransactionId == committed.TransactionId && e.OperationId == committed.OperationId && e.Phase == JournalPhase.Undone);
+        var undone = journal.ReadAll().Any(e => e.Phase == JournalPhase.Undone && e.SameItem(committed));
         if (undone)
         {
             return StepResult.Fail("Déjà annulée.");

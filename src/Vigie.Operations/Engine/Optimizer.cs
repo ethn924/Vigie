@@ -68,12 +68,15 @@ public sealed class Optimizer(ISystemContext real, IOperationCatalog catalog, IJ
         return result;
     }
 
-    /// <summary>Step 4: automatic changes plus those the user ticked. Unknown or non-actionable ids are ignored.</summary>
+    /// <summary>
+    /// Step 4. Without a selection: the automatic changes (safe, reversible, no reboot). With a selection: exactly what the user
+    /// ticked, automatic ones included only if still ticked. Unknown or non-actionable ids are ignored.
+    /// </summary>
     public OptimizePlan BuildPlan(EngineResult analysis, IEnumerable<string>? userSelected = null)
     {
-        var ticked = new HashSet<string>(userSelected ?? [], StringComparer.Ordinal);
+        var ticked = userSelected is null ? null : new HashSet<string>(userSelected, StringComparer.Ordinal);
         var selected = analysis.Recommendations
-            .Where(r => r.Operation is not null && r.Actionable && (r.EligibleForAutomaticPlan || ticked.Contains(r.Id)))
+            .Where(r => r.Operation is not null && r.Actionable && (ticked is null ? r.EligibleForAutomaticPlan : ticked.Contains(r.Id)))
             .ToList();
 
         var user = new List<OperationRequest>();

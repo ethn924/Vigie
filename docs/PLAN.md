@@ -30,7 +30,7 @@ jamais un crash.
 |---|---|---|
 | Langage/UI | C# .NET 10 + WPF, thème WPF-UI 4.3 (MIT, Mica, sombre) | WinUI 3 (déploiement non packagé fragile, tests UI durs), Electron (150 Mo RAM : contraire à « léger »), Tauri (Rust absent, accès matériel pauvre), Qt/C++ (vitesse de dev) |
 | MVVM | CommunityToolkit.Mvvm 8.4 (MIT) | — |
-| Graphes | Sparklines maison (StreamGeometry, zéro dépendance) ; ScottPlot 5 (MIT) pour historiques/benchs | LiveCharts2 (plus lourd en temps réel) |
+| Graphes | Sparklines maison (StreamGeometry, zéro dépendance) (historique et benchmarks compris) | LiveCharts2 (plus lourd en temps réel) |
 | Capteurs | LibreHardwareMonitorLib 0.9.6 (MPL-2.0) + pilote PawnIO (signé, remplace WinRing0 vulnérable) | WinRing0 (signalé par Defender), HWiNFO SDK (propriétaire) |
 | GPU NVIDIA | NVML (nvml.dll fournie par le pilote, sans admin) | NVAPI seul |
 | Historique | SQLite (Microsoft.Data.Sqlite, MIT), agrégats par minute, rétention réglable | fichiers CSV |

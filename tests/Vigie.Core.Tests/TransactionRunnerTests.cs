@@ -212,6 +212,17 @@ public sealed class TransactionRunnerTests
     }
 
     [Fact]
+    public void Journal_items_are_told_apart_by_parameters()
+    {
+        var tx = Guid.NewGuid();
+        JournalEntry E(string name) => new(tx, "startup.setEnabled", JournalPhase.Committed, DateTimeOffset.UtcNow, false, "ok", new Dictionary<string, string> { ["name"] = name });
+        Assert.True(E("a").SameItem(E("a")));
+        Assert.False(E("a").SameItem(E("b")));
+        Assert.False(E("a").SameItem(E("a") with { TransactionId = Guid.NewGuid() }));
+        Assert.False(E("a").SameItem(E("a") with { Parameters = null }));
+    }
+
+    [Fact]
     public async Task Undo_restores_a_committed_change_once()
     {
         var (runner, state, journal) = Build();

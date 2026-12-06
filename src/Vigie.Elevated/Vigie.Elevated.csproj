@@ -4,9 +4,9 @@
     <OutputType>Exe</OutputType>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>Vigie.Elevated</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationIcon>..\Vigie.App\Assets\vigie.ico</ApplicationIcon>
   </PropertyGroup>
-  <ItemGroup>
-  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Vigie.Core\Vigie.Core.csproj" />
     <ProjectReference Include="..\..\src\Vigie.Collectors\Vigie.Collectors.csproj" />

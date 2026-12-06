@@ -1,0 +1,101 @@
+<Page
+    x:Class="Vigie.App.Pages.GamingPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="clr-namespace:Vigie.App.Localization"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Jeu">
+    <Page.Resources>
+        <Style x:Key="SettingRow" TargetType="Grid">
+            <Setter Property="Margin" Value="0,6" />
+        </Style>
+    </Page.Resources>
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel>
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Nav_Gaming}" />
+            <TextBlock Style="{StaticResource PageSubtitle}" Text="Réglages de Windows qui comptent vraiment pour le jeu. Vigie ne s'injecte jamais dans un jeu : la mesure des images par seconde passe par PresentMon (Benchmarks), l'outil de suivi d'images d'Intel utilisé par l'industrie." />
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <Grid Style="{StaticResource SettingRow}">
+                        <StackPanel>
+                            <TextBlock FontWeight="SemiBold" Style="{StaticResource Body}" Text="Mode Jeu" />
+                            <TextBlock Style="{StaticResource Caption}" Text="Windows donne la priorité au jeu et suspend l'installation des mises à jour pendant la partie. Recommandé : activé." />
+                        </StackPanel>
+                        <ui:Button HorizontalAlignment="Right" Appearance="Secondary" Command="{Binding ToggleGameModeCommand}">
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="Activer" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding GameMode}" Value="True"><Setter Property="Text" Value="Activé — désactiver" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </ui:Button>
+                    </Grid>
+                    <Separator />
+                    <Grid Style="{StaticResource SettingRow}">
+                        <StackPanel Margin="0,0,200,0">
+                            <TextBlock FontWeight="SemiBold" Style="{StaticResource Body}" Text="Planification GPU à accélération matérielle (HAGS)" />
+                            <TextBlock Style="{StaticResource Caption}" Text="Requise pour la génération d'images DLSS 3/4. Redémarrage nécessaire. Proposée seulement si le pilote la prend en charge." />
+                        </StackPanel>
+                        <ui:Button HorizontalAlignment="Right" Appearance="Secondary" Command="{Binding ToggleHagsCommand}" IsEnabled="{Binding HagsSupported}">
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="Activer" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Hags}" Value="True"><Setter Property="Text" Value="Activée — désactiver" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding HagsSupported}" Value="False"><Setter Property="Text" Value="Non prise en charge" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </ui:Button>
+                    </Grid>
+                    <Separator />
+                    <Grid Style="{StaticResource SettingRow}">
+                        <StackPanel Margin="0,0,200,0">
+                            <TextBlock FontWeight="SemiBold" Style="{StaticResource Body}" Text="Enregistrement en arrière-plan (Game Bar)" />
+                            <TextBlock Style="{StaticResource Caption}" Text="Enregistre en continu les dernières minutes de jeu. Le désactiver libère l'encodeur vidéo ; vous perdez « Enregistrer ce qui s'est passé »." />
+                        </StackPanel>
+                        <ui:Button HorizontalAlignment="Right" Appearance="Secondary" Command="{Binding ToggleRecordingCommand}">
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="Désactivé — activer" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding BackgroundRecording}" Value="True"><Setter Property="Text" Value="Activé — désactiver" /></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </ui:Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Margin="0,8,0,4" Style="{StaticResource SectionTitle}" Text="Jeux installés" />
+            <TextBlock Margin="0,0,0,8" Style="{StaticResource Caption}" Text="Détectés dans Steam, Epic, GOG et le Xbox app. La préférence GPU indique à Windows quelle carte graphique utiliser pour un jeu (utile surtout avec un GPU intégré actif)." />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DataGrid MaxHeight="460" AutoGenerateColumns="False" CanUserAddRows="False" GridLinesVisibility="None" HeadersVisibility="Column" IsReadOnly="True"
+                        ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Width="*" Binding="{Binding Name}" Header="Jeu" />
+                            <DataGridTextColumn Width="110" Binding="{Binding Launcher}" Header="Plateforme" />
+                            <DataGridTextColumn Width="240" Binding="{Binding Executable}" Header="Exécutable" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
+                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource Body}" Text="Préférence GPU du jeu sélectionné :" />
+                        <ComboBox MinWidth="260" ItemsSource="{Binding PreferenceLabels}" SelectedIndex="{Binding SelectedGame.Preference}" />
+                        <ui:Button Margin="8,0,0,0" Appearance="Secondary" Command="{Binding ApplyGpuPreferenceCommand}" Content="{l:Loc Common_Apply}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
