@@ -1,6 +1,6 @@
 # État du projet
 
-Mis à jour : 2026-12-06.
+Mis à jour : 2026-12-06 (v1.0.1).
 
 ## Fait et testé
 
@@ -11,7 +11,22 @@ Mis à jour : 2026-12-06.
 - App WPF : 13 pages, mises à jour vérifiées par SHA-256, export masqué.
 - Service Windows en lecture seule (LibreHardwareMonitor, SMART, démarrages) : testé en console.
 - Benchmarks CPU, mémoire, stockage (DiskSpd téléchargé à la demande), images par seconde (PresentMon).
-- Release : `build/build-release.ps1` produit `artifacts/Vigie-Setup-1.0.0.exe` (47 Mo, autonome) et `SHA256SUMS.txt`.
+- Release : `build/build-release.ps1` produit `artifacts/Vigie-Setup-x.y.z.exe` (47 Mo, autonome) et `SHA256SUMS.txt`.
+-## En cours
+
+- Publication v1.0.1 et mise à niveau 1.0.0 vers 1.0.1 sur la machine de développement.
+
+## À vérifier (installation réelle, demande l'UAC)
+
+- Mise à niveau 1.0.0 vers 1.0.1 : service arrêté puis redémarré, réglages conservés.
+- Compteurs de fiabilité Windows via le service (heures, erreurs) après la 1.0.1.
+- Refus d'UAC sur une action d'administration.
+- Fonctionnement hors ligne (pas de mise à jour, DiskSpd indisponible proprement).
+- Désinstallation : service supprimé, fichiers retirés, question sur les données.
+- Bouton « Installer la mise à jour » de l'app (à la prochaine publication après la 1.0.1).
+
+ désactivé) au lieu d'une liste vide ;
+  - installateur : une fenêtre Vigie ouverte est fermée au lieu d'annuler l'installation.
 
 ## En cours
 
@@ -35,5 +50,5 @@ Mis à jour : 2026-12-06.
 
 ## Prochaine action
 
-Créer le dépôt public, pousser, publier la v1.0.0 avec `artifacts/Vigie-Setup-1.0.0.exe` et `artifacts/SHA256SUMS.txt`,
-puis installer sur la machine de développement et dérouler la liste « À vérifier ».
+Publier la v1.0.1, mettre à niveau la machine de développement, relire le canal du service (compteurs de fiabilité),
+puis dérouler le reste de la liste « À vérifier ».

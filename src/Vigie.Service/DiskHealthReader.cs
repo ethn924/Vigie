@@ -1,3 +1,5 @@
+using System.Management;
+using System.Runtime.InteropServices;
 using Vigie.Collectors;
 using Vigie.Core.Model;
 using Vigie.Core.Operations;
@@ -14,18 +16,20 @@ public sealed class DiskHealthReader(HardwareSensors sensors)
     {
         try
         {
-            var disks = Wmi.Rows(Wmi.Storage, "SELECT DeviceId, FriendlyName FROM MSFT_PhysicalDisk")
-                .Select(r => (Id: r.Str("DeviceId"), Name: r.Str("FriendlyName") ?? "Disque"))
-                .ToList();
-            var counters = Wmi.Rows(Wmi.Storage,
-                    "SELECT DeviceId, Temperature, TemperatureMax, Wear, ReadErrorsTotal, ReadErrorsUncorrected, WriteErrorsTotal, PowerOnHours, StartStopCycleCount FROM MSFT_StorageReliabilityCounter")
-                .ToDictionary(r => r.Str("DeviceId") ?? string.Empty, r => r);
-            var lhm = sensors.Storage();
-
-            var list = new List<DiskHealth>();
-            foreach (var (id, name) in disks)
+            // SELECT *: the key (ObjectId) must be in each row for the association below.
+            var query = Wmi.Query(Wmi.Storage, "SELECT * FROM MSFT_PhysicalDisk");
+            if (query.Error is { } diskError)
             {
-                counters.TryGetValue(id ?? string.Empty, out var c);
+                return new ServiceDisks(DateTimeOffset.Now, [], diskError);
+            }
+
+            var lhm = sensors.Storage();
+            var list = new List<DiskHealth>();
+            foreach (var row in query.Rows)
+            {
+                var id = row.Str("DeviceId");
+                var name = row.Str("FriendlyName") ?? "Disque";
+                var (c, counterError) = Counter(row);
                 var smart = lhm.FirstOrDefault(s => string.Equals(s.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)).Readings ?? [];
                 double? Lhm(SensorKind kind, params string[] labels) =>
                     smart.FirstOrDefault(r => r.Kind == kind && labels.Any(l => r.Label.Contains(l, StringComparison.OrdinalIgnoreCase)))?.Value;
@@ -60,7 +64,7 @@ public sealed class DiskHealthReader(HardwareSensors sensors)
                     Lhm(SensorKind.Memory, "Data Written") is { } dw ? (long)dw : null,
                     Lhm(SensorKind.Memory, "Data Read") is { } dr ? (long)dr : null,
                     sources.Count == 0 ? "Aucune source" : string.Join(" + ", sources),
-                    c is null && smart.Count == 0 ? "Ni compteurs Windows ni SMART lisibles pour ce disque (souvent un disque USB ou virtuel)." : null));
+                    Note(c is not null, smart.Count > 0, counterError)));
             }
 
             return new ServiceDisks(DateTimeOffset.Now, list, null);
@@ -70,4 +74,40 @@ public sealed class DiskHealthReader(HardwareSensors sensors)
             return new ServiceDisks(DateTimeOffset.Now, [], ex.Message);
         }
     }
+
+    /// <summary>
+    /// The counters are reached through the disk (association MSFT_PhysicalDiskToStorageReliabilityCounter), as
+    /// Get-StorageReliabilityCounter does: their own DeviceId does not match the disk's.
+    /// </summary>
+    private static (ManagementBaseObject? Counter, string? Error) Counter(ManagementBaseObject disk)
+    {
+        if (disk is not ManagementObject mo)
+        {
+            return (null, null);
+        }
+
+        try
+        {
+            using var related = mo.GetRelated("MSFT_StorageReliabilityCounter");
+            foreach (var c in related)
+            {
+                return (c, null);
+            }
+
+            return (null, null);
+        }
+        catch (Exception ex) when (ex is ManagementException or UnauthorizedAccessException or COMException)
+        {
+            return (null, ex.Message.Trim());
+        }
+    }
+
+    internal static string? Note(bool counters, bool smart, string? counterError) => (counters, smart) switch
+    {
+        (false, false) => "Ni compteurs Windows ni SMART lisibles pour ce disque (souvent un disque USB ou virtuel)."
+            + (counterError is null ? string.Empty : $" Compteurs Windows : {counterError}"),
+        (false, true) => "Compteurs de fiabilité Windows non fournis pour ce disque : heures de fonctionnement et erreurs non disponibles."
+            + (counterError is null ? string.Empty : $" ({counterError})"),
+        _ => null,
+    };
 }

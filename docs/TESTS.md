@@ -8,7 +8,7 @@
 |---|---|
 | `Vigie.Core.Tests` (25) | Transactions : application, vérification, retour arrière en ordre inverse, annulation, simulation, journal, défaire un élément précis d'une transaction. |
 | `Vigie.Platform.Tests` (Category=Machine) | Collecteurs réels (inventaire, journaux, sécurité, processus), moteur sur l'analyse réelle de la machine, opérations en aller-retour réel (préférence GPU, démarrage, priorité de processus), DiskSpd réel sur le lecteur système. |
-| `Vigie.Platform.Tests` (unitaires) | Liste blanche des 13 opérations, refus (processus critiques, défrag SSD, chemins hors zone), 15 règles du moteur sur instantanés synthétiques, statistiques des benchmarks (marge à 95 %, verdicts), lecture des rapports DiskSpd et PresentMon, validation des noms de processus, détection de l'exécutable d'un jeu. |
+| `Vigie.Platform.Tests` (unitaires) | Message du journal de démarrage vide (DPS), liste blanche des 13 opérations, refus (processus critiques, défrag SSD, chemins hors zone), 15 règles du moteur sur instantanés synthétiques, statistiques des benchmarks (marge à 95 %, verdicts), lecture des rapports DiskSpd et PresentMon, validation des noms de processus, détection de l'exécutable d'un jeu. |
 
 ## Vérifications manuelles faites
 
@@ -18,6 +18,15 @@
   répondent ; commande inconnue refusée. Sans droits système, les compteurs de fiabilité et le journal de démarrage
   sont signalés indisponibles (comportement attendu).
 - Simulation complète du plan d'optimisation sur la machine de développement : Windows inchangé.
+- Installation réelle v1.0.0 (silencieuse, UAC acceptée) : service `VigieService` en LocalSystem, démarrage différé,
+  en cours ; PawnIO en cours ; raccourcis et fichiers présents ; canal du service : `info`, `sensors` (225 capteurs,
+  température et puissance processeur grâce à PawnIO), `disks` (température, usure et données écrites NVMe), `boots`.
+- Trouvé en LocalSystem et corrigé en v1.0.1 : compteurs de fiabilité jamais associés au disque (lecture directe de la
+  classe au lieu de l'association) ; journal de démarrage vide sans explication (service DPS désactivé sur la machine).
+- Mise à niveau silencieuse avec Vigie ouvert : annulée par la question « fermer l'application ? » (code 5) ;
+  corrigé par `CloseApplications=force`.
+- Analyse réelle après un nettoyage de 34,8 Go : la suggestion de nettoyage disparaît (reste 152 Mo sous le seuil).
+- Interface v1.0.1 rendue hors écran : 13 pages sans erreur, page Optimiser relue (carte mise en avant, « Ignorer »).
 
 ## Restant à vérifier sur une installation réelle
 

@@ -38,7 +38,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource HeroCard}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -60,14 +60,67 @@
                 </Grid>
             </Border>
 
-            <!-- Result of the last run -->
-            <Border Style="{StaticResource Card}" Visibility="{Binding Conclusion, Converter={StaticResource NullToCollapsed}}">
+            <!-- Result of the last run: what was fixed, confirmed by a new analysis -->
+            <Border Background="#1A2BB673" BorderBrush="{StaticResource GoodBrush}" Style="{StaticResource Card}" Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Margin="0,0,12,0" FontSize="28" Foreground="{StaticResource GoodBrush}" Symbol="CheckmarkCircle24" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="16" FontWeight="SemiBold" Style="{StaticResource Body}" Text="Optimisation terminée" />
+                            <TextBlock Style="{StaticResource Caption}" Text="{Binding Conclusion}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                    <ItemsControl Margin="40,10,0,0" ItemsSource="{Binding Done}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,2" Orientation="Horizontal">
+                                    <ui:SymbolIcon Margin="0,0,8,0" FontSize="16" Foreground="{StaticResource GoodBrush}" Symbol="Checkmark24" />
+                                    <TextBlock Style="{StaticResource Body}" Text="{Binding}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Margin="40,8,0,0" Visibility="{Binding Remaining.Count, Converter={StaticResource CountToVisibility}}">
+                        <TextBlock Style="{StaticResource Caption}" Text="Appliqué, mais encore détecté par la nouvelle analyse (souvent un fichier en cours d'utilisation ou un redémarrage attendu) :" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding Remaining}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,2" Orientation="Horizontal">
+                                        <ui:SymbolIcon Margin="0,0,8,0" FontSize="16" Foreground="{StaticResource WarnBrush}" Symbol="ArrowSync24" />
+                                        <TextBlock Style="{StaticResource Body}" Text="{Binding}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                    <Expander Margin="40,10,0,0" Header="Détails techniques">
+                        <ItemsControl Margin="0,6,0,0" ItemsSource="{Binding ReportLines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate><TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" Style="{StaticResource Caption}" Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Expander>
+                </StackPanel>
+            </Border>
+
+            <!-- Simulation report (nothing changed) -->
+            <Border>
+                <Border.Style>
+                    <Style BasedOn="{StaticResource Card}" TargetType="Border">
+                        <Setter Property="Visibility" Value="{Binding ReportLines.Count, Converter={StaticResource CountToVisibility}}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasResult}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <StackPanel>
                     <TextBlock Style="{StaticResource SectionTitle}" Text="Bilan" />
-                    <TextBlock Style="{StaticResource Body}" Text="{Binding Conclusion}" />
+                    <TextBlock Style="{StaticResource Body}" Text="{Binding Conclusion}" TextWrapping="Wrap" />
                     <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding ReportLines}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate><TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" Style="{StaticResource Caption}" Text="{Binding}" /></DataTemplate>
+                            <DataTemplate><TextBlock FontFamily="Cascadia Mono, Consolas" FontSize="12" Style="{StaticResource Caption}" Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
@@ -77,8 +130,8 @@
                 <StackPanel Orientation="Horizontal">
                     <ui:SymbolIcon Margin="0,0,12,0" FontSize="28" Foreground="{StaticResource GoodBrush}" Symbol="CheckmarkCircle24" />
                     <StackPanel>
-                        <TextBlock FontWeight="SemiBold" Style="{StaticResource Body}" Text="Aucune optimisation supplémentaire pertinente détectée." />
-                        <TextBlock Style="{StaticResource Caption}" Text="Votre PC est déjà dans l'état que Vigie recommanderait. Les contrôles réussis sont listés plus bas." />
+                        <TextBlock FontWeight="SemiBold" Style="{StaticResource Body}" Text="{Binding NothingTitle}" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource Caption}" Text="Les contrôles réussis sont listés plus bas. Vigie relance l'analyse tout seul après chaque changement." />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -95,10 +148,16 @@
                 <ItemsControl ItemTemplate="{StaticResource RecommendationItem}" ItemsSource="{Binding Review}" />
             </StackPanel>
 
-            <StackPanel Visibility="{Binding Advice.Count, Converter={StaticResource CountToVisibility}}">
-                <TextBlock Margin="0,8,0,2" Style="{StaticResource SectionTitle}" Text="Déconseillé ou sans effet" />
-                <TextBlock Margin="0,0,0,8" Style="{StaticResource Caption}" Text="Idées répandues que Vigie n'applique pas, et pourquoi." />
-                <ItemsControl ItemsSource="{Binding Advice}">
+            <Expander Margin="0,12,0,0" Visibility="{Binding Advice.Count, Converter={StaticResource CountToVisibility}}">
+                <Expander.Header>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Margin="0">
+                            <Run Text="Idées reçues que Vigie n'appliquera pas" /> (<Run Text="{Binding Advice.Count, Mode=OneWay}" />)
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Caption}" Text="Pas des conseils à suivre : des « astuces » répandues, déconseillées ou sans effet, et pourquoi." />
+                    </StackPanel>
+                </Expander.Header>
+                <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Advice}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <ui:CardExpander Margin="0,0,0,8" Padding="16,10">
@@ -115,7 +174,20 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </StackPanel>
+            </Expander>
+
+            <!-- Hidden suggestions -->
+            <Border Margin="0,12,0,0" Style="{StaticResource Card}" Visibility="{Binding HiddenCount, Converter={StaticResource CountToVisibility}}">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:SymbolIcon Margin="0,0,10,0" Symbol="EyeOff24" />
+                        <TextBlock Style="{StaticResource Body}" VerticalAlignment="Center">
+                            <Run Text="{Binding HiddenCount, Mode=OneWay}" /> <Run Text="suggestion(s) ignorée(s) : Vigie ne les propose plus." />
+                        </TextBlock>
+                    </StackPanel>
+                    <ui:Button HorizontalAlignment="Right" Appearance="Secondary" Command="{Binding ShowHiddenCommand}" Content="Réafficher" />
+                </Grid>
+            </Border>
 
             <StackPanel Visibility="{Binding Passed.Count, Converter={StaticResource CountToVisibility}}">
                 <TextBlock Margin="0,8,0,8" Style="{StaticResource SectionTitle}" Text="Contrôles réussis" />

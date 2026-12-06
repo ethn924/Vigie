@@ -5,9 +5,14 @@ using Vigie.Core.Model;
 
 namespace Vigie.App.ViewModels;
 
-public partial class RecommendationItem(Recommendation recommendation, bool selected) : ObservableObject
+public partial class RecommendationItem(Recommendation recommendation, bool selected, Action<RecommendationItem>? dismiss = null) : ObservableObject
 {
     public Recommendation Recommendation { get; } = recommendation;
+
+    public bool CanDismiss => dismiss is not null;
+
+    [RelayCommand]
+    private void Dismiss() => dismiss?.Invoke(this);
 
     public bool CanSelect => Recommendation.Actionable && Recommendation.Operation is not null;
 

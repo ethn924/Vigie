@@ -32,7 +32,7 @@
             <TextBlock Style="{StaticResource PageSubtitle}" Text="{Binding Machine}" />
 
             <!-- Health and the main action -->
-            <Border Padding="24" Style="{StaticResource Card}">
+            <Border Style="{StaticResource HeroCard}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />

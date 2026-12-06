@@ -37,6 +37,9 @@ public sealed class AppSettings
 
     public int RefreshMs { get; set; } = 1000;
 
+    /// <summary>Suggestions the user chose to hide (recommendation ids); they can be shown again.</summary>
+    public List<string> DismissedRecommendations { get; set; } = [];
+
     public static AppSettings Load(string path)
     {
         try
@@ -68,6 +71,8 @@ public sealed class AppServices : IDisposable
         Elevated = new ElevatedRunner();
         Actions = new ActionService(System, Catalog, UserJournal, Elevated);
         Analysis = new AnalysisService(System, Catalog, UserJournal, Elevated, History);
+        // A change made from any page re-runs the analysis: applied advice disappears everywhere.
+        Actions.SystemChanged += Analysis.RefreshSoon;
         Monitor = new LiveMonitor(Settings.RefreshMs, ServiceClient);
     }
 

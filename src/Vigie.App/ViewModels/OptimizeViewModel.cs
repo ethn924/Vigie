@@ -68,6 +68,21 @@ public partial class OptimizeViewModel : ObservableObject
 
     public ObservableCollection<string> ReportLines { get; } = [];
 
+    /// <summary>What the last optimization actually fixed (confirmed by the new analysis).</summary>
+    public ObservableCollection<string> Done { get; } = [];
+
+    /// <summary>What was applied but that the new analysis still detects.</summary>
+    public ObservableCollection<string> Remaining { get; } = [];
+
+    [ObservableProperty]
+    private bool _hasResult;
+
+    [ObservableProperty]
+    private int _hiddenCount;
+
+    [ObservableProperty]
+    private string _nothingTitle = Optimizer.NothingLeft;
+
     [ObservableProperty]
     private bool _simulate;
 
@@ -122,6 +137,9 @@ public partial class OptimizeViewModel : ObservableObject
         IsBusy = true;
         Conclusion = null;
         ReportLines.Clear();
+        Done.Clear();
+        Remaining.Clear();
+        HasResult = false;
         try
         {
             var progress = new Progress<OptimizeProgress>(p =>
@@ -146,20 +164,22 @@ public partial class OptimizeViewModel : ObservableObject
     {
         _analysis = r;
         HasAnalysis = true;
-        NothingToDo = r.NothingToDo;
         Automatic.Clear();
         Review.Clear();
         Advice.Clear();
         Passed.Clear();
-        foreach (var x in r.Automatic)
+        var hidden = _app.Settings.DismissedRecommendations.ToHashSet(StringComparer.Ordinal);
+        foreach (var x in r.Automatic.Where(x => !hidden.Contains(x.Id)))
         {
-            Add(Automatic, new RecommendationItem(x, true));
+            Add(Automatic, new RecommendationItem(x, true, Dismiss));
         }
 
-        foreach (var x in r.ToReview.OrderBy(x => x.Class).ThenBy(x => x.Category))
+        foreach (var x in r.ToReview.Where(x => !hidden.Contains(x.Id)).OrderBy(x => x.Class).ThenBy(x => x.Category))
         {
-            Add(Review, new RecommendationItem(x, false));
+            Add(Review, new RecommendationItem(x, false, Dismiss));
         }
+
+        HiddenCount = r.Automatic.Concat(r.ToReview).Count(x => hidden.Contains(x.Id));
 
         foreach (var x in r.Advice)
         {
@@ -172,10 +192,60 @@ public partial class OptimizeViewModel : ObservableObject
         }
 
         SetStep(OptimizeStep.Present);
-        Status = r.NothingToDo
+        UpdateSummary();
+    }
+
+    private void UpdateSummary()
+    {
+        NothingToDo = Automatic.Count == 0 && Review.Count == 0;
+        // "Nothing relevant left" is only said when Vigie itself finds nothing; hidden suggestions are named.
+        NothingTitle = HiddenCount == 0
             ? Optimizer.NothingLeft
+            : $"Plus rien à appliquer : {HiddenCount} suggestion(s) ignorée(s) par vous, réaffichables en bas de page.";
+        Status = NothingToDo
+            ? NothingTitle
             : $"{Automatic.Count} correction(s) sûre(s) et réversible(s) présélectionnée(s), {Review.Count} suggestion(s) à examiner. Rien n'est appliqué sans votre confirmation.";
         UpdateCount();
+    }
+
+    private void Dismiss(RecommendationItem item)
+    {
+        if (!_app.Settings.DismissedRecommendations.Contains(item.Recommendation.Id))
+        {
+            _app.Settings.DismissedRecommendations.Add(item.Recommendation.Id);
+            SaveSettings();
+        }
+
+        Automatic.Remove(item);
+        Review.Remove(item);
+        HiddenCount++;
+        UpdateSummary();
+        _app.Analysis.NotifyViewChanged();
+    }
+
+    [RelayCommand]
+    private void ShowHidden()
+    {
+        _app.Settings.DismissedRecommendations.Clear();
+        SaveSettings();
+        if (_analysis is not null)
+        {
+            Show(_analysis);
+        }
+
+        _app.Analysis.NotifyViewChanged();
+    }
+
+    private void SaveSettings()
+    {
+        try
+        {
+            _app.Settings.Save(_app.Paths.Settings);
+        }
+        catch (Exception ex)
+        {
+            App.Log("Enregistrement des conseils ignorés", ex);
+        }
     }
 
     private void Add(ObservableCollection<RecommendationItem> list, RecommendationItem item)
@@ -244,6 +314,19 @@ public partial class OptimizeViewModel : ObservableObject
             }
 
             Conclusion = report.Conclusion;
+            Done.Clear();
+            Remaining.Clear();
+            foreach (var d in report.Resolved)
+            {
+                Done.Add(d);
+            }
+
+            foreach (var d in report.StillPresent)
+            {
+                Remaining.Add(d);
+            }
+
+            HasResult = !report.Simulated && (Done.Count > 0 || Remaining.Count > 0);
             foreach (var t in report.Transactions)
             {
                 ReportLines.Add($"{Loc.Enum(t.Status)} — {t.Summary}");
@@ -258,13 +341,16 @@ public partial class OptimizeViewModel : ObservableObject
                 ReportLines.Add("Non effectué — " + s);
             }
 
-            Status = report.Simulated ? "Simulation terminée : aucun réglage de Windows n'a changé." : "Terminé. Chaque changement peut être défait depuis l'Historique.";
             if (report.After is { } after)
             {
                 _app.Analysis.Publish(after);
                 Show(after);
                 SetStep(OptimizeStep.Report);
             }
+
+            Status = report.Simulated
+                ? "Simulation terminée : aucun réglage de Windows n'a changé."
+                : $"Terminé : {Done.Count} changement(s) appliqué(s) et vérifié(s). La liste ci-dessous est déjà à jour ; tout reste annulable depuis l'Historique.";
         }
         catch (Exception ex)
         {

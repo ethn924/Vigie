@@ -82,12 +82,16 @@ public partial class DashboardViewModel : ObservableObject
             TopFindings.Add(f);
         }
 
-        NothingToDo = r.NothingToDo;
-        var auto = r.Automatic.Count;
-        var review = r.ToReview.Count;
+        var hidden = _app.Settings.DismissedRecommendations.ToHashSet(StringComparer.Ordinal);
+        var auto = r.Automatic.Count(x => !hidden.Contains(x.Id));
+        var review = r.ToReview.Count(x => !hidden.Contains(x.Id));
+        var ignored = r.Automatic.Concat(r.ToReview).Count(x => hidden.Contains(x.Id));
+        NothingToDo = auto == 0 && review == 0;
+        var watch = r.Findings.Count(f => f.Severity > Severity.Info);
         Summary = r.NothingToDo
             ? "Aucune optimisation supplémentaire pertinente détectée."
-            : $"{r.Findings.Count(f => f.Severity > Severity.Info)} point(s) à surveiller · {auto} correction(s) sûre(s) prête(s) · {review} suggestion(s) à examiner";
+            : $"{watch} point(s) à surveiller · {auto} correction(s) sûre(s) prête(s) · {review} suggestion(s) à examiner"
+                + (ignored > 0 ? $" · {ignored} ignorée(s)" : string.Empty);
 
         var inv = r.Snapshot.Inventory;
         string? V(ComponentCategory c, string key) => inv.Components.FirstOrDefault(x => x.Category == c && x.Value(key) is not null)?.Value(key);

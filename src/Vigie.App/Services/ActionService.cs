@@ -14,6 +14,9 @@ public sealed class ActionService(RealSystemContext real, IOperationCatalog cata
 {
     public event Action? Changed;
 
+    /// <summary>Raised after a real (not simulated) change or undo: the analysis is then out of date.</summary>
+    public event Action? SystemChanged;
+
     public async Task<IReadOnlyList<ActionPreview>> PreviewAsync(IReadOnlyList<OperationRequest> items, CancellationToken ct)
     {
         var list = new List<ActionPreview>();
@@ -92,6 +95,11 @@ public sealed class ActionService(RealSystemContext real, IOperationCatalog cata
         }
 
         Changed?.Invoke();
+        if (!simulate && results.Count > 0)
+        {
+            SystemChanged?.Invoke();
+        }
+
         var ok = results.All(r => r.Status is TransactionStatus.Committed or TransactionStatus.NothingToDo) && skipped.Count == 0;
         var parts = results.Select(r => (simulate ? "[Simulation] " : string.Empty) + r.Summary).ToList();
         if (skipped.Count > 0)
@@ -133,6 +141,7 @@ public sealed class ActionService(RealSystemContext real, IOperationCatalog cata
             ? await elevated.UndoAsync(committed.TransactionId, committed.OperationId, ct).ConfigureAwait(true)
             : await new TransactionRunner(catalog, userJournal).UndoAsync(committed, real, ct).ConfigureAwait(true);
         Changed?.Invoke();
+        SystemChanged?.Invoke();
         return result;
     }
 }
@@ -151,6 +160,49 @@ public sealed class AnalysisService(RealSystemContext real, IOperationCatalog ca
     public string? LastError { get; private set; }
 
     public Optimizer CreateOptimizer() => new(real, catalog, journal, elevated);
+
+    private CancellationTokenSource? _soon;
+    private bool _again;
+
+    /// <summary>
+    /// Re-analyzes shortly after a change made anywhere in the app, so every page drops what was just done.
+    /// Several changes in a row give one analysis; a change during an analysis gives one more after it.
+    /// </summary>
+    public void RefreshSoon()
+    {
+        _soon?.Cancel();
+        var cts = _soon = new CancellationTokenSource();
+        _ = Task.Delay(TimeSpan.FromSeconds(1.5), cts.Token).ContinueWith(
+            t =>
+            {
+                if (!t.IsCanceled)
+                {
+                    System.Windows.Application.Current?.Dispatcher.InvokeAsync(RunQueuedAsync);
+                }
+            },
+            TaskScheduler.Default);
+    }
+
+    private async Task RunQueuedAsync()
+    {
+        if (IsRunning)
+        {
+            _again = true;
+            return;
+        }
+
+        try
+        {
+            await AnalyzeAsync().ConfigureAwait(true);
+        }
+        catch (Exception)
+        {
+            // LastError already holds the reason; pages show it.
+        }
+    }
+
+    /// <summary>The same analysis is shown differently (suggestions hidden or shown again): pages refresh.</summary>
+    public void NotifyViewChanged() => Changed?.Invoke();
 
     /// <summary>A fresh analysis made elsewhere (verification step of an optimization) becomes the current one.</summary>
     public void Publish(EngineResult result)
@@ -205,6 +257,11 @@ public sealed class AnalysisService(RealSystemContext real, IOperationCatalog ca
         finally
         {
             Changed?.Invoke();
+            if (_again)
+            {
+                _again = false;
+                RefreshSoon();
+            }
         }
     }
 }

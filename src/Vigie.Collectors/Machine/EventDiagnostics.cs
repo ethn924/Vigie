@@ -177,6 +177,7 @@ public sealed partial class EventDiagnostics
     {
         var ms = (long)TimeSpan.FromDays(days).TotalMilliseconds;
         var boots = new List<BootTime>();
+        var errorsBefore = errors.Count;
         foreach (var e in Read("Microsoft-Windows-Diagnostics-Performance/Operational", $"*[System[(EventID=100) and TimeCreated[timediff(@SystemTime) <= {ms}]]]", errors, ct))
         {
             if (e.Data.TryGetValue("BootTime", out var b) && double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out var msBoot))
@@ -185,7 +186,33 @@ public sealed partial class EventDiagnostics
             }
         }
 
+        // Log read but empty: say why instead of showing nothing (Windows writes event 100 through its diagnostic service).
+        if (boots.Count == 0 && errors.Count == errorsBefore)
+        {
+            errors.Add(EmptyBootLogMessage(days, DiagnosticServiceStart()));
+        }
+
         return boots;
+    }
+
+    internal static string EmptyBootLogMessage(int days, int? dpsStart) =>
+        $"aucun démarrage mesuré sur {days} jours dans le journal Diagnostics-Performance"
+        + (dpsStart == 4
+            ? " : le Service de stratégie de diagnostic (DPS), qui écrit ces mesures, est désactivé sur ce PC."
+            : ".");
+
+    /// <summary>Start type of the Diagnostic Policy Service (4 = disabled), or null when unreadable.</summary>
+    private static int? DiagnosticServiceStart()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\DPS");
+            return key?.GetValue("Start") is int start ? start : null;
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return null;
+        }
     }
 
     internal static uint? ParseBugCheck(string message)

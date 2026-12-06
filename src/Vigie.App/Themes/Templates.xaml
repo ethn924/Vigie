@@ -119,6 +119,14 @@
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
                         <ui:Button Margin="0,0,8,0" Padding="10,4" Appearance="Secondary" Command="{Binding OpenLinkCommand}" Content="Ouvrir"
                             Visibility="{Binding Recommendation.OfficialLink, Converter={StaticResource NullToCollapsed}}" />
+                        <ui:Button Margin="0,0,8,0" Padding="10,4" Appearance="Transparent" Command="{Binding DismissCommand}"
+                            ToolTip="Ne plus proposer ce conseil (vous pourrez le réafficher en bas de la page)"
+                            Visibility="{Binding CanDismiss, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Margin="0,0,6,0" Symbol="EyeOff24" />
+                                <TextBlock Text="Ignorer" />
+                            </StackPanel>
+                        </ui:Button>
                         <Border Style="{StaticResource Pill}">
                             <TextBlock FontSize="12" Foreground="{Binding Recommendation.Class, Converter={StaticResource SeverityToBrush}}" Text="{Binding Recommendation.Class, Converter={StaticResource EnumLabel}}" />
                         </Border>
