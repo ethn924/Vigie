@@ -33,6 +33,9 @@ public enum Reversibility
     Reversible,
     PartiallyReversible,
     Irreversible,
+
+    /// <summary>Maintenance that changes no setting (TRIM, scan, restore point): nothing to put back.</summary>
+    NoStateChange,
 }
 
 public enum GainLikelihood
@@ -76,7 +79,7 @@ public sealed record Recommendation(
 {
     /// <summary>Only safe, reversible, actionable changes may join the one-click plan without a separate confirmation.</summary>
     public bool EligibleForAutomaticPlan =>
-        Class == RecommendationClass.Safe && Operation is not null && Reversibility == Reversibility.Reversible && !RequiresReboot;
+        Class == RecommendationClass.Safe && Operation is not null && Reversibility is Reversibility.Reversible or Reversibility.NoStateChange && !RequiresReboot;
 
     public bool Actionable => Operation is not null &&
         Class is RecommendationClass.Safe or RecommendationClass.Moderate or RecommendationClass.Advanced;

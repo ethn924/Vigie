@@ -1,0 +1,458 @@
+using System.Globalization;
+using Vigie.Collectors;
+using Vigie.Core.Model;
+using Vigie.Core.Operations;
+
+namespace Vigie.Operations.Ops;
+
+/// <summary>Switch the active power plan to another existing plan; the previous one is restored on undo.</summary>
+public sealed class PowerPlanOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "power.setActivePlan";
+
+    public string Id => OpId;
+
+    public string Title => "Plan d'alimentation actif";
+
+    public Reversibility Reversibility => Reversibility.Reversible;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    public bool RequiresElevation(OperationRequest request) => false;
+
+    public ValidationResult Validate(OperationRequest r) => Guid.TryParse(r.Get("plan"), out _) ? ValidationResult.Ok : ValidationResult.Fail("Identifiant de plan invalide.");
+
+    private PowerPlan? Find(Guid id) => context.Power.List().FirstOrDefault(p => p.Id == id);
+
+    public Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        var target = Guid.Parse(r.Get("plan")!);
+        var plans = context.Power.List();
+        var active = plans.FirstOrDefault(p => p.IsActive);
+        var t = plans.FirstOrDefault(p => p.Id == target);
+        return Task.FromResult(new Inspection(t is not null, t is null ? ["Ce plan n'existe pas sur ce PC."] : ["Plan cible présent"],
+            active?.Name ?? "inconnu", t?.Name ?? target.ToString(), [], active?.Id == target));
+    }
+
+    public Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) =>
+        Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?> { ["plan"] = context.Power.GetActive().ToString() }));
+
+    public Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
+    {
+        var id = Guid.Parse(r.Get("plan")!);
+        context.Power.SetActive(id);
+        return Task.FromResult(StepResult.Ok($"Plan « {Find(id)?.Name} » activé."));
+    }
+
+    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct) =>
+        Task.FromResult(context.Power.GetActive() == Guid.Parse(r.Get("plan")!) ? StepResult.Ok("Plan actif relu conforme.") : StepResult.Fail("Le plan actif n'a pas changé."));
+
+    public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct)
+    {
+        var id = Guid.Parse(backup.Get("plan")!);
+        if (Find(id) is null)
+        {
+            return Task.FromResult(StepResult.Fail("Le plan précédent n'existe plus."));
+        }
+
+        context.Power.SetActive(id);
+        return Task.FromResult(context.Power.GetActive() == id ? StepResult.Ok("Plan précédent restauré.") : StepResult.Fail("Restauration du plan refusée."));
+    }
+}
+
+/// <summary>TRIM for SSDs, defragmentation for hard disks, as Windows' own "Optimize drives" does. Never defragments an SSD.</summary>
+public sealed class OptimizeVolumeOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "storage.optimize";
+
+    public string Id => OpId;
+
+    public string Title => "Optimisation du volume";
+
+    public Reversibility Reversibility => Reversibility.NoStateChange;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    public bool RequiresElevation(OperationRequest request) => true;
+
+    public ValidationResult Validate(OperationRequest r) =>
+        r.Get("drive") is { Length: 1 } d && char.IsAsciiLetter(d[0]) ? ValidationResult.Ok : ValidationResult.Fail("Lettre de lecteur invalide.");
+
+    private VolumeOptimization ModeFor(char drive) => context.Volumes.MediaOf(drive) switch
+    {
+        DriveMedia.Ssd => VolumeOptimization.ReTrim,
+        DriveMedia.Hdd => VolumeOptimization.Defrag,
+        _ => VolumeOptimization.Analyze,
+    };
+
+    public Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        var drive = r.Get("drive")![0];
+        var media = context.Volumes.MediaOf(drive);
+        var mode = ModeFor(drive);
+        var exists = DriveInfo.GetDrives().Any(d => char.ToUpperInvariant(d.Name[0]) == char.ToUpperInvariant(drive) && d.IsReady);
+        var pre = new List<string>();
+        if (!exists)
+        {
+            pre.Add("Le volume n'est pas prêt.");
+        }
+
+        if (media == DriveMedia.Unknown)
+        {
+            pre.Add("Type de support inconnu : Vigie n'optimise pas un volume dont il ignore s'il est SSD ou HDD.");
+        }
+
+        return Task.FromResult(new Inspection(pre.Count == 0, pre.Count == 0 ? [$"Support : {media}"] : pre, $"{drive}: ({media})",
+            mode == VolumeOptimization.ReTrim ? "TRIM (ReTrim)" : "Défragmentation", mode == VolumeOptimization.Defrag ? ["Disque dur sollicité pendant plusieurs minutes."] : []));
+    }
+
+    public Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) =>
+        Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?>()));
+
+    public Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
+    {
+        var drive = r.Get("drive")![0];
+        return context.Volumes.OptimizeAsync(drive, ModeFor(drive), progress, ct);
+    }
+
+    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct) => Task.FromResult(StepResult.Ok("Outil Windows terminé sans erreur."));
+
+    public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct) => Task.FromResult(StepResult.Ok("Aucun réglage modifié."));
+}
+
+public sealed class RestorePointOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "system.restorePoint";
+    private DateTimeOffset _before;
+    private int _countBefore;
+
+    public string Id => OpId;
+
+    public string Title => "Point de restauration";
+
+    public Reversibility Reversibility => Reversibility.NoStateChange;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    public bool RequiresElevation(OperationRequest request) => true;
+
+    public ValidationResult Validate(OperationRequest r) =>
+        r.Get("description") is { Length: > 0 and <= 120 } ? ValidationResult.Ok : ValidationResult.Fail("Description invalide.");
+
+    public Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        var enabled = context.RestorePoints.IsProtectionEnabled();
+        return Task.FromResult(new Inspection(enabled, enabled ? ["Protection du système active"] : ["La protection du système est désactivée sur ce PC."],
+            $"{context.RestorePoints.List().Count} point(s) existant(s)", "1 point de plus",
+            ["Windows n'accepte qu'un point par 24 h par défaut : un point récent peut être réutilisé.", "Ne sauvegarde pas vos fichiers personnels."]));
+    }
+
+    public Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct)
+    {
+        var list = context.RestorePoints.List();
+        _countBefore = list.Count;
+        _before = DateTimeOffset.Now;
+        return Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?>()));
+    }
+
+    public Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct) =>
+        context.RestorePoints.CreateAsync(r.Get("description")!, ct);
+
+    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct)
+    {
+        var list = context.RestorePoints.List();
+        if (list.Count > _countBefore)
+        {
+            return Task.FromResult(StepResult.Ok("Point de restauration créé."));
+        }
+
+        var recent = list.LastOrDefault(p => p.CreatedAt > _before.AddHours(-24));
+        return Task.FromResult(recent is not null
+            ? StepResult.Ok($"Windows a refusé un nouveau point (limite de 24 h) ; le point du {recent.CreatedAt.LocalDateTime:g} « {recent.Description} » reste disponible.")
+            : StepResult.Fail("Aucun point de restauration n'a été créé."));
+    }
+
+    public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct) => Task.FromResult(StepResult.Ok("Aucun réglage modifié."));
+}
+
+public sealed class RepairOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "system.repair";
+
+    public string Id => OpId;
+
+    public string Title => "Vérification / réparation de Windows";
+
+    public Reversibility Reversibility => Reversibility.Irreversible;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    public bool RequiresElevation(OperationRequest request) => true;
+
+    public ValidationResult Validate(OperationRequest r)
+    {
+        if (!Enum.TryParse<RepairTool>(r.Get("tool"), out var tool) || !Enum.IsDefined(tool))
+        {
+            return ValidationResult.Fail("Outil inconnu.");
+        }
+
+        return tool == RepairTool.ChkdskScan && r.Get("drive") is not { Length: 1 } ? ValidationResult.Fail("Lecteur requis pour CHKDSK.") : ValidationResult.Ok;
+    }
+
+    public Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        var tool = Enum.Parse<RepairTool>(r.Get("tool")!);
+        var (what, risk) = tool switch
+        {
+            RepairTool.SfcScanNow => ("SFC remplace les fichiers système corrompus par la copie officielle.", "Durée 5 à 15 min."),
+            RepairTool.DismRestoreHealth => ("DISM répare le magasin de composants depuis Windows Update.", "Durée 5 à 30 min, nécessite Internet."),
+            RepairTool.DismScanHealth => ("DISM vérifie le magasin de composants (lecture seule).", "Durée 5 à 15 min."),
+            RepairTool.DismCheckHealth => ("DISM lit l'état déjà connu (instantané).", "Aucun."),
+            RepairTool.SfcVerifyOnly => ("SFC vérifie sans rien réparer.", "Durée 5 à 15 min."),
+            RepairTool.ChkdskScan => ("CHKDSK /scan analyse le volume en ligne, sans démonter ni réparer.", "Lecture intensive du disque."),
+            _ => (tool.ToString(), string.Empty),
+        };
+        return Task.FromResult(new Inspection(true, ["Outil Windows intégré"], "—", what, [risk]));
+    }
+
+    public Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) => Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?>()));
+
+    public async Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
+    {
+        var tool = Enum.Parse<RepairTool>(r.Get("tool")!);
+        var res = await context.Repair.RunAsync(tool, r.Get("drive")?[0], progress, ct).ConfigureAwait(false);
+        // SFC: 0 = OK or repaired; DISM: 0 = OK; CHKDSK /scan: 0 = no errors, 1 = errors fixed, 2/3 = errors found.
+        var ok = res.ExitCode == 0 || (tool == RepairTool.ChkdskScan && res.ExitCode == 1);
+        return ok ? StepResult.Ok(res.Summary) : StepResult.Fail($"Code {res.ExitCode} : {res.Summary}");
+    }
+
+    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct) => Task.FromResult(StepResult.Ok("Résultat de l'outil Windows enregistré."));
+
+    public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct) => Task.FromResult(StepResult.Ok("Rien à annuler."));
+}
+
+/// <summary>Deletes old temporary files inside one fixed folder. Irreversible, always previewed, never personal folders.</summary>
+public sealed class TempCleanupOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "cleanup.files";
+
+    public string Id => OpId;
+
+    public string Title => "Nettoyage des fichiers temporaires";
+
+    public Reversibility Reversibility => Reversibility.Irreversible;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    public bool RequiresElevation(OperationRequest request) =>
+        Enum.TryParse<CleanupTarget>(request.Get("target"), out var t) && t is CleanupTarget.WindowsTemp or CleanupTarget.WindowsUpdateDownloads;
+
+    public ValidationResult Validate(OperationRequest r)
+    {
+        if (!Enum.TryParse<CleanupTarget>(r.Get("target"), out var t) || !Enum.IsDefined(t))
+        {
+            return ValidationResult.Fail("Cible inconnue.");
+        }
+
+        return int.TryParse(r.Get("minAgeHours"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var h) && h >= 24
+            ? ValidationResult.Ok
+            : ValidationResult.Fail("Âge minimal : 24 h au moins.");
+    }
+
+    private (CleanupTarget Target, TimeSpan Age) Parse(OperationRequest r) =>
+        (Enum.Parse<CleanupTarget>(r.Get("target")!), TimeSpan.FromHours(int.Parse(r.Get("minAgeHours")!, CultureInfo.InvariantCulture)));
+
+    public Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        var (t, age) = Parse(r);
+        var c = context.Files.Scan(t, age);
+        return Task.FromResult(new Inspection(true, [$"Dossier : {context.Files.RootOf(t)}"], $"{c.Count} fichier(s), {Units.Bytes(c.Sum(x => x.Bytes))}",
+            "Fichiers de plus de " + age.TotalHours + " h supprimés", ["Suppression définitive (pas de corbeille).", "Les fichiers en cours d'utilisation sont ignorés."], c.Count == 0));
+    }
+
+    public Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) => Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?>()));
+
+    public Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
+    {
+        var (t, age) = Parse(r);
+        var report = context.Files.Delete(t, context.Files.Scan(t, age));
+        return Task.FromResult(StepResult.Ok($"{report.Deleted} fichier(s) supprimé(s), {Units.Bytes(report.BytesFreed)} libérés, {report.Skipped} ignoré(s) (en cours d'utilisation)."));
+    }
+
+    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct) => Task.FromResult(StepResult.Ok("Nettoyage terminé."));
+
+    public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct) => Task.FromResult(StepResult.Fail("Suppression irréversible."));
+}
+
+public sealed class FlushDnsOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "network.flushDns";
+
+    public string Id => OpId;
+
+    public string Title => "Vider le cache DNS";
+
+    public Reversibility Reversibility => Reversibility.NoStateChange;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    public bool RequiresElevation(OperationRequest request) => false;
+
+    public ValidationResult Validate(OperationRequest r) => ValidationResult.Ok;
+
+    public Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct) =>
+        Task.FromResult(new Inspection(true, ["Toujours possible"], "Cache DNS", "Cache vidé", ["Premières résolutions de noms un peu plus lentes."]));
+
+    public Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) => Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?>()));
+
+    public Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct) => context.Network.FlushDnsAsync(ct);
+
+    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct) => Task.FromResult(StepResult.Ok("Commande terminée."));
+
+    public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct) => Task.FromResult(StepResult.Ok("Rien à annuler."));
+}
+
+/// <summary>Priority or affinity of a running process: takes effect immediately, disappears when the process ends.</summary>
+public sealed class ProcessTuningOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "process.tune";
+
+    public string Id => OpId;
+
+    public string Title => "Priorité / affinité d'un processus";
+
+    public Reversibility Reversibility => Reversibility.Reversible;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    public bool RequiresElevation(OperationRequest request) => false;
+
+    public ValidationResult Validate(OperationRequest r)
+    {
+        if (!int.TryParse(r.Get("pid"), out var pid) || pid <= 4)
+        {
+            return ValidationResult.Fail("Processus invalide.");
+        }
+
+        if (r.Get("priority") is { } p && (!Enum.TryParse<ProcessPriority>(p, out var pr) || !Enum.IsDefined(pr)))
+        {
+            return ValidationResult.Fail("Priorité invalide.");
+        }
+
+        if (r.Get("priority") == nameof(ProcessPriority.High))
+        {
+            // Allowed, but never "real time": it can starve the system.
+        }
+
+        if (r.Get("affinity") is { } a && (!long.TryParse(a, out var mask) || mask <= 0 || mask >= (1L << Environment.ProcessorCount) << 1))
+        {
+            return ValidationResult.Fail("Masque d'affinité invalide.");
+        }
+
+        return r.Get("priority") is null && r.Get("affinity") is null ? ValidationResult.Fail("Rien à changer.") : ValidationResult.Ok;
+    }
+
+    public Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        var pid = int.Parse(r.Get("pid")!);
+        var name = context.Processes.NameOf(pid);
+        var pre = new List<string>();
+        if (name is null)
+        {
+            pre.Add("Le processus n'existe plus.");
+        }
+        else if (Vigie.Collectors.Machine.ProcessMonitor.CriticalNames.Contains(name))
+        {
+            pre.Add("Processus système critique : modification refusée.");
+        }
+
+        var prio = context.Processes.GetPriority(pid);
+        var aff = context.Processes.GetAffinity(pid);
+        var already = (r.Get("priority") is null || r.Get("priority") == prio?.ToString()) && (r.Get("affinity") is null || r.Get("affinity") == aff?.ToString(CultureInfo.InvariantCulture));
+        return Task.FromResult(new Inspection(pre.Count == 0, pre.Count == 0 ? [$"Processus {name} ({pid})"] : pre, $"Priorité {prio}, affinité 0x{aff:X}",
+            $"Priorité {r.Get("priority") ?? "inchangée"}, affinité {(r.Get("affinity") is { } a ? "0x" + long.Parse(a, CultureInfo.InvariantCulture).ToString("X", CultureInfo.InvariantCulture) : "inchangée")}",
+            ["Effet temporaire : perdu à la fermeture du processus."], already));
+    }
+
+    public Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct)
+    {
+        var pid = int.Parse(r.Get("pid")!);
+        return Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?>
+        {
+            ["pid"] = r.Get("pid"),
+            ["priority"] = context.Processes.GetPriority(pid)?.ToString(),
+            ["affinity"] = context.Processes.GetAffinity(pid)?.ToString(CultureInfo.InvariantCulture),
+        }));
+    }
+
+    public Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
+    {
+        var pid = int.Parse(r.Get("pid")!);
+        if (r.Get("priority") is { } p)
+        {
+            context.Processes.SetPriority(pid, Enum.Parse<ProcessPriority>(p));
+        }
+
+        if (r.Get("affinity") is { } a)
+        {
+            context.Processes.SetAffinity(pid, long.Parse(a, CultureInfo.InvariantCulture));
+        }
+
+        return Task.FromResult(StepResult.Ok("Appliqué."));
+    }
+
+    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct)
+    {
+        var pid = int.Parse(r.Get("pid")!);
+        if (r.Get("priority") is { } p && context.Processes.GetPriority(pid)?.ToString() != p)
+        {
+            return Task.FromResult(StepResult.Fail("Priorité non appliquée."));
+        }
+
+        if (r.Get("affinity") is { } a && context.Processes.GetAffinity(pid)?.ToString(CultureInfo.InvariantCulture) != a)
+        {
+            return Task.FromResult(StepResult.Fail("Affinité non appliquée."));
+        }
+
+        return Task.FromResult(StepResult.Ok("Relu conforme."));
+    }
+
+    public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct)
+    {
+        var pid = int.Parse(backup.Get("pid")!);
+        if (context.Processes.NameOf(pid) is null)
+        {
+            return Task.FromResult(StepResult.Ok("Le processus est terminé : rien à restaurer."));
+        }
+
+        if (backup.Get("priority") is { } p)
+        {
+            context.Processes.SetPriority(pid, Enum.Parse<ProcessPriority>(p));
+        }
+
+        if (backup.Get("affinity") is { } a)
+        {
+            context.Processes.SetAffinity(pid, long.Parse(a, CultureInfo.InvariantCulture));
+        }
+
+        return Task.FromResult(StepResult.Ok("Valeurs initiales restaurées."));
+    }
+}
+
+public static class Catalog
+{
+    /// <summary>The complete whitelist. Nothing else can run, in the app or in the elevated helper.</summary>
+    public static OperationCatalog Create() => new OperationCatalog()
+        .Register(PowerPlanOperation.OpId, c => new PowerPlanOperation(c))
+        .Register(StartupToggleOperation.OpId, c => new StartupToggleOperation(c))
+        .Register(GpuPreferenceOperation.OpId, c => new GpuPreferenceOperation(c))
+        .Register(GameModeOperation.OpId, c => new GameModeOperation(c))
+        .Register(HagsOperation.OpId, c => new HagsOperation(c))
+        .Register(BackgroundRecordingOperation.OpId, c => new BackgroundRecordingOperation(c))
+        .Register(OptimizeVolumeOperation.OpId, c => new OptimizeVolumeOperation(c))
+        .Register(RestorePointOperation.OpId, c => new RestorePointOperation(c))
+        .Register(RepairOperation.OpId, c => new RepairOperation(c))
+        .Register(TempCleanupOperation.OpId, c => new TempCleanupOperation(c))
+        .Register(FlushDnsOperation.OpId, c => new FlushDnsOperation(c))
+        .Register(ProcessTuningOperation.OpId, c => new ProcessTuningOperation(c));
+}
