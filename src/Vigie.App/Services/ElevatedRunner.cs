@@ -90,7 +90,18 @@ public sealed partial class ElevatedRunner : IElevatedRunner
             using var reader = new StreamReader(server, ElevatedProtocol.Encoding);
             while (await reader.ReadLineAsync(CancellationToken.None).ConfigureAwait(false) is { } line)
             {
-                var m = ElevatedProtocol.Parse(line);
+                ElevatedMessage m;
+                try
+                {
+                    m = ElevatedProtocol.Parse(line);
+                }
+                catch (Exception ex) when (ex is System.Text.Json.JsonException or FormatException)
+                {
+                    // A damaged line can only cost a progress message: keep reading until the result.
+                    App.Log("Ligne illisible de l'assistant administrateur", ex);
+                    continue;
+                }
+
                 switch (m.Kind)
                 {
                     case ElevatedMessage.ProgressKind when m.Progress is not null:

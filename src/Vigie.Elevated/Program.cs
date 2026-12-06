@@ -54,7 +54,16 @@ internal static partial class Program
         }
 
         await using var writer = new StreamWriter(pipe, ElevatedProtocol.Encoding) { AutoFlush = true };
-        async Task Send(ElevatedMessage m) => await writer.WriteLineAsync(ElevatedProtocol.Line(m)).ConfigureAwait(false);
+        // One whole line per message, never two writers at once: the app reads one JSON object per line.
+        var gate = new object();
+        void Send(ElevatedMessage m)
+        {
+            var line = ElevatedProtocol.Line(m);
+            lock (gate)
+            {
+                writer.WriteLine(line);
+            }
+        }
 
         try
         {
@@ -72,7 +81,7 @@ internal static partial class Program
                 var undo = committed is null
                     ? StepResult.Fail("Entrée introuvable dans le journal machine.")
                     : await runner.UndoAsync(committed, context, CancellationToken.None).ConfigureAwait(false);
-                await Send(new ElevatedMessage(ElevatedMessage.UndoKind, Undo: undo)).ConfigureAwait(false);
+                Send(new ElevatedMessage(ElevatedMessage.UndoKind, Undo: undo));
                 return undo.Success ? ExitOk : ExitNotCommitted;
             }
 
@@ -87,14 +96,14 @@ internal static partial class Program
                 }
             }
 
-            var progress = new SyncProgress<TransactionProgress>(p => Send(new ElevatedMessage(ElevatedMessage.ProgressKind, Progress: p)).GetAwaiter().GetResult());
+            var progress = new SyncProgress<TransactionProgress>(p => Send(new ElevatedMessage(ElevatedMessage.ProgressKind, Progress: p)));
             var result = await runner.RunAsync(plan, context, progress, CancellationToken.None).ConfigureAwait(false);
-            await Send(new ElevatedMessage(ElevatedMessage.ResultKind, Result: result)).ConfigureAwait(false);
+            Send(new ElevatedMessage(ElevatedMessage.ResultKind, Result: result));
             return result.Status is TransactionStatus.Committed or TransactionStatus.NothingToDo ? ExitOk : ExitNotCommitted;
         }
         catch (Exception ex)
         {
-            await Send(new ElevatedMessage(ElevatedMessage.ErrorKind, Error: ex.Message)).ConfigureAwait(false);
+            Send(new ElevatedMessage(ElevatedMessage.ErrorKind, Error: ex.Message));
             return ExitBadRequest;
         }
     }

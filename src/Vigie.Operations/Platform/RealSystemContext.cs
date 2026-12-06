@@ -200,12 +200,12 @@ internal static class SystemTool
             }
 
             var clean = line.Replace("\0", string.Empty).Trim();
+            // Output and error lines arrive on two threads at once: report them one at a time, in arrival order.
             lock (output)
             {
                 output.AppendLine(clean);
+                progress?.Report(clean);
             }
-
-            progress?.Report(clean);
         }
 
         p.OutputDataReceived += (_, e) => OnLine(e.Data);

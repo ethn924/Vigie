@@ -8,7 +8,7 @@
 |---|---|
 | `Vigie.Core.Tests` (25) | Transactions : application, vérification, retour arrière en ordre inverse, annulation, simulation, journal, défaire un élément précis d'une transaction. |
 | `Vigie.Platform.Tests` (Category=Machine) | Collecteurs réels (inventaire, journaux, sécurité, processus), moteur sur l'analyse réelle de la machine, opérations en aller-retour réel (préférence GPU, démarrage, priorité de processus), DiskSpd réel sur le lecteur système. |
-| `Vigie.Platform.Tests` (unitaires) | Message du journal de démarrage vide (DPS), liste blanche des 13 opérations, refus (processus critiques, défrag SSD, chemins hors zone), 15 règles du moteur sur instantanés synthétiques, statistiques des benchmarks (marge à 95 %, verdicts), lecture des rapports DiskSpd et PresentMon, validation des noms de processus, détection de l'exécutable d'un jeu. |
+| `Vigie.Platform.Tests` (unitaires) | Lignes d'un outil rapportées une à une (sortie et erreur simultanées), message du journal de démarrage vide (DPS), liste blanche des 13 opérations, refus (processus critiques, défrag SSD, chemins hors zone), 15 règles du moteur sur instantanés synthétiques, statistiques des benchmarks (marge à 95 %, verdicts), lecture des rapports DiskSpd et PresentMon, validation des noms de processus, détection de l'exécutable d'un jeu. |
 
 ## Vérifications manuelles faites
 
@@ -31,6 +31,9 @@
   Windows ne fournit ni heures de fonctionnement ni erreurs pour ces disques (vérifié aussi en administrateur).
 - Curseur (v1.0.3) : la capture hors écran parcourt chaque page et vérifie que tout contrôle cliquable visible et actif
   affiche la main : 13 pages, 408 contrôles, aucun écart (ligne par page dans `capture-report.txt`).
+- Optimisation réelle (TRIM de C: via l'UAC) : message d'erreur « invalid JSON literal » alors que la transaction était
+  validée ; cause reproduite par un test (sorties et erreurs d'un outil rapportées en même temps), corrigée en v1.0.4.
+- Analyse réelle après TRIM manuel : la suggestion TRIM ne revient plus (date lue dans le journal Defrag).
 - Interface v1.0.1 rendue hors écran : 13 pages sans erreur, page Optimiser relue (carte mise en avant, « Ignorer »).
 
 ## Restant à vérifier sur une installation réelle

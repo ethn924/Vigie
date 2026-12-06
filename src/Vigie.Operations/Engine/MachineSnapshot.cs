@@ -173,12 +173,52 @@ public static class SnapshotBuilder
             int result = task.LastTaskResult;
             bool enabled = task.Enabled;
             // The Task Scheduler reports 1899-12-30 when the task never ran.
-            return new ScheduledTaskFact(true, enabled, last.Year < 2000 ? null : new DateTimeOffset(last), result);
+            DateTimeOffset? lastRun = last.Year < 2000 ? null : new DateTimeOffset(last);
+            // A manual "Optimize" (Windows or Vigie) does not touch the task's date: the Defrag log has every run.
+            if (LastSystemRetrim() is { } retrim && (lastRun is null || retrim > lastRun))
+            {
+                lastRun = retrim;
+            }
+
+            return new ScheduledTaskFact(true, enabled, lastRun, result);
         }
         finally
         {
             System.Runtime.InteropServices.Marshal.FinalReleaseComObject(service);
         }
+    }
+
+    /// <summary>Latest successful optimization of the system drive (Application log, Defrag event 258), or null.</summary>
+    private static DateTimeOffset? LastSystemRetrim()
+    {
+        var drive = "(" + (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:") + ")";
+        try
+        {
+            var query = new System.Diagnostics.Eventing.Reader.EventLogQuery("Application", System.Diagnostics.Eventing.Reader.PathType.LogName,
+                "*[System[Provider[@Name='Microsoft-Windows-Defrag'] and (EventID=258)]]") { ReverseDirection = true };
+            using var reader = new System.Diagnostics.Eventing.Reader.EventLogReader(query);
+            for (var i = 0; i < 100; i++)
+            {
+                using var e = reader.ReadEvent();
+                if (e is null)
+                {
+                    return null;
+                }
+
+                // Data: operation, volume ("Windows (C:)").
+                if (e.Properties.Count > 1 && e.Properties[1].Value is string volume
+                    && volume.Contains(drive, StringComparison.OrdinalIgnoreCase) && e.TimeCreated is { } at)
+                {
+                    return new DateTimeOffset(at);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is System.Diagnostics.Eventing.Reader.EventLogException or UnauthorizedAccessException)
+        {
+            // Log unreadable: the task date alone is used.
+        }
+
+        return null;
     }
 
     private static IReadOnlyList<CleanupEstimate> Cleanup(ISystemContext context)
