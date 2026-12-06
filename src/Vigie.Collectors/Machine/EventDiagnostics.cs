@@ -169,8 +169,15 @@ public sealed partial class EventDiagnostics
                 LastSeen: g.Max(e => e.At), Occurrences: g.Count()));
         }
 
+        return new EventScan(findings, crashes, errors, days) { BootTimes = BootTimes(days, errors, ct) };
+    }
+
+    /// <summary>Boot durations (event 100). The Diagnostics-Performance log is readable only with administrator or system rights.</summary>
+    public static List<BootTime> BootTimes(int days, List<string> errors, CancellationToken ct = default)
+    {
+        var ms = (long)TimeSpan.FromDays(days).TotalMilliseconds;
         var boots = new List<BootTime>();
-        foreach (var e in Read("Microsoft-Windows-Diagnostics-Performance/Operational", $"*[System[(EventID=100) and {Since()}]]", errors, ct))
+        foreach (var e in Read("Microsoft-Windows-Diagnostics-Performance/Operational", $"*[System[(EventID=100) and TimeCreated[timediff(@SystemTime) <= {ms}]]]", errors, ct))
         {
             if (e.Data.TryGetValue("BootTime", out var b) && double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out var msBoot))
             {
@@ -178,7 +185,7 @@ public sealed partial class EventDiagnostics
             }
         }
 
-        return new EventScan(findings, crashes, errors, days) { BootTimes = boots };
+        return boots;
     }
 
     internal static uint? ParseBugCheck(string message)

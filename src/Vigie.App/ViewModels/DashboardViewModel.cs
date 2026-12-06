@@ -105,7 +105,11 @@ public partial class DashboardViewModel : ObservableObject
     {
         double? N(string id) => s.Find(id)?.Value;
         Cpu.Value = N("cpu.load") is { } c ? $"{c:0} %" : "—";
-        Cpu.Detail = N("cpu.clock.effective") is { } f ? $"Fréquence effective {f / 1000:0.00} GHz" : string.Empty;
+        Cpu.Detail = string.Join(" · ", new[]
+        {
+            N("cpu.clock.effective") is { } f ? $"Fréquence effective {f / 1000:0.00} GHz" : null, N("cpu.temp") is { } ct ? $"{ct:0} °C" : null,
+            N("cpu.power") is { } cp ? $"{cp:0} W" : null,
+        }.Where(x => x is not null));
         Cpu.History = _app.Monitor.History("cpu.load");
 
         Gpu.Available = N("gpu0.load") is not null;

@@ -233,6 +233,8 @@ public partial class MaintenanceViewModel : ObservableObject
 
     public ObservableCollection<string> Log { get; } = [];
 
+    public ObservableCollection<string> DiskHealth { get; } = [];
+
     public IReadOnlyList<RepairItem> RepairTools { get; } =
     [
         new(RepairTool.SfcVerifyOnly, "Vérifier les fichiers système (SFC, lecture seule)", "Compare les fichiers protégés de Windows à leur version d'origine, sans rien réparer.", "5 à 15 min"),
@@ -284,6 +286,7 @@ public partial class MaintenanceViewModel : ObservableObject
             ? "Rien à nettoyer : aucun fichier de plus de 7 jours dans les emplacements sûrs."
             : $"{Units.Bytes(Cleanup.Sum(c => c.Estimate.Bytes))} récupérables au total. Seuls les fichiers de plus de 7 jours, non verrouillés, sont supprimés. Suppression définitive (pas de corbeille).";
 
+        _ = RefreshDiskHealth();
         var t = r.Snapshot.Trim;
         TrimTaskEnabled = t.Found ? t.Enabled : null;
         TrimTask = !t.Found
@@ -320,6 +323,45 @@ public partial class MaintenanceViewModel : ObservableObject
 
     [RelayCommand]
     private void SelectRepair(RepairItem? item) => SelectedRepair = item;
+
+    /// <summary>SMART and Windows reliability counters, read by the service (system rights needed).</summary>
+    [RelayCommand]
+    private async Task RefreshDiskHealth()
+    {
+        DiskHealth.Clear();
+        if (!_app.ServiceClient.Connected)
+        {
+            DiskHealth.Add("Non disponible : la santé des disques (SMART) est lue par le service Vigie, qui n'est pas connecté.");
+            return;
+        }
+
+        try
+        {
+            var r = await _app.ServiceClient.AskAsync<ServiceDisks>(ServiceProtocol.Disks);
+            if (r is null || r.Error is not null)
+            {
+                DiskHealth.Add("Lecture impossible : " + (r?.Error ?? "pas de réponse du service."));
+                return;
+            }
+
+            foreach (var d in r.Disks)
+            {
+                var parts = new List<string>();
+                if (d.TemperatureC is { } t) parts.Add($"{t:0} °C" + (d.TemperatureMaxC is { } tm ? $" (max. {tm:0} °C)" : string.Empty));
+                if (d.WearPercent is { } w) parts.Add($"usure {w:0} %");
+                if (d.AvailableSparePercent is { } sp) parts.Add($"réserve {sp:0} %");
+                if (d.PowerOnHours is { } h) parts.Add($"{h:N0} h de fonctionnement");
+                if (d.DataWrittenGb is { } dw) parts.Add($"{dw:N0} Go écrits");
+                if (d.ReadErrorsUncorrected is > 0) parts.Add($"{d.ReadErrorsUncorrected} erreur(s) de lecture non corrigée(s)");
+                else if (d.ReadErrorsTotal is not null) parts.Add("aucune erreur non corrigée");
+                DiskHealth.Add($"{d.Model} : " + (parts.Count == 0 ? d.Note ?? "aucune donnée" : string.Join(" · ", parts)) + $"  [{d.Source}]");
+            }
+        }
+        catch (Exception ex)
+        {
+            DiskHealth.Add("Lecture impossible : " + ex.Message);
+        }
+    }
 
     [RelayCommand]
     private Task Repair()

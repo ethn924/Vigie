@@ -20,6 +20,8 @@ public static class ServiceProtocol
 
     public const string Disks = "disks";
 
+    public const string Boots = "boots";
+
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() },
@@ -47,6 +49,10 @@ public sealed record DiskHealth(
     string? Note);
 
 public sealed record ServiceDisks(DateTimeOffset At, IReadOnlyList<DiskHealth> Disks, string? Error);
+
+public sealed record ServiceBoot(DateTimeOffset At, double Seconds);
+
+public sealed record ServiceBoots(DateTimeOffset At, IReadOnlyList<ServiceBoot> Boots, string? Error);
 
 public sealed record ServiceSensors(DateTimeOffset At, IReadOnlyList<SensorReading> Readings, string? Error)
 {

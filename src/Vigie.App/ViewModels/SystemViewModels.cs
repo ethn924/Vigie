@@ -70,10 +70,41 @@ public partial class DiagnosticsViewModel : ObservableObject
         if (Boots.Count == 0)
         {
             Boots.Add("Durées de démarrage non disponibles : le journal Diagnostics-Performance n'est lisible qu'avec le service Vigie ou en administrateur.");
+            _ = BootsFromServiceAsync();
         }
 
         Scope = $"{r.Findings.Count} constat(s) sur les {r.Snapshot.Events.DaysScanned} derniers jours de journaux, plus l'état actuel du PC."
             + (r.Snapshot.Events.Errors.Count > 0 ? " Lectures incomplètes : " + string.Join(" ; ", r.Snapshot.Events.Errors) : string.Empty);
+    }
+
+    /// <summary>The service reads the boot log with system rights; the app itself cannot.</summary>
+    private async Task BootsFromServiceAsync()
+    {
+        try
+        {
+            if (!_app.ServiceClient.Connected || await _app.ServiceClient.AskAsync<ServiceBoots>(ServiceProtocol.Boots) is not { } b)
+            {
+                return;
+            }
+
+            if (b.Boots.Count > 0)
+            {
+                Boots.Clear();
+                foreach (var bt in b.Boots.OrderByDescending(x => x.At).Take(10))
+                {
+                    Boots.Add($"{bt.At.ToString("g", Fr)} : démarrage en {bt.Seconds:0.0} s (source : service Vigie)");
+                }
+            }
+            else if (b.Error is { } e)
+            {
+                Boots.Clear();
+                Boots.Add("Durées de démarrage non disponibles : " + e);
+            }
+        }
+        catch (Exception ex)
+        {
+            App.Log("Durées de démarrage via le service", ex);
+        }
     }
 
     [RelayCommand]

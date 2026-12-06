@@ -43,6 +43,14 @@
                 </ItemsControl>
             </Border>
 
+            <Grid Margin="0,8,0,8">
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Santé des disques (SMART)" />
+                <ui:Button HorizontalAlignment="Right" Appearance="Secondary" Command="{Binding RefreshDiskHealthCommand}" Content="{l:Loc Common_Refresh}" />
+            </Grid>
+            <Border Style="{StaticResource Card}">
+                <ItemsControl ItemTemplate="{StaticResource Bullet}" ItemsSource="{Binding DiskHealth}" />
+            </Border>
+
             <Border Style="{StaticResource Card}">
                 <Grid>
                     <StackPanel Margin="0,0,220,0">

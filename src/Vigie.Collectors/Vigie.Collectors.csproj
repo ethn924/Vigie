@@ -10,6 +10,9 @@
     <PackageReference Include="System.ServiceProcess.ServiceController" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Vigie.Platform.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Vigie.Core\Vigie.Core.csproj" />
   </ItemGroup>
 </Project>
