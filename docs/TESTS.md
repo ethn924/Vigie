@@ -29,6 +29,8 @@
 - Mise à niveau silencieuse 1.0.0 vers 1.0.1 (UAC acceptée) : code 0, service redémarré en 1.0.1 (LocalSystem),
   compteurs de fiabilité Windows associés aux deux disques, journal de démarrage vide expliqué (DPS désactivé).
   Windows ne fournit ni heures de fonctionnement ni erreurs pour ces disques (vérifié aussi en administrateur).
+- Curseur (v1.0.3) : la capture hors écran parcourt chaque page et vérifie que tout contrôle cliquable visible et actif
+  affiche la main : 13 pages, 408 contrôles, aucun écart (ligne par page dans `capture-report.txt`).
 - Interface v1.0.1 rendue hors écran : 13 pages sans erreur, page Optimiser relue (carte mise en avant, « Ignorer »).
 
 ## Restant à vérifier sur une installation réelle

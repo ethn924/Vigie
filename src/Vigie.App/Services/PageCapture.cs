@@ -2,6 +2,8 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Vigie.App.Pages;
@@ -68,7 +70,10 @@ internal static class PageCapture
                         Path.Combine(folder, type.Name + "-full.png"));
                 }
 
-                report.Add($"{type.Name} : OK");
+                // Every clickable control that can be used must show the hand cursor.
+                var clickable = All<Control>(window, c => (c is ButtonBase and not RepeatButton or ComboBox) && c.IsVisible && c.IsEnabled).ToList();
+                var arrow = clickable.Where(c => c.Cursor != Cursors.Hand).Select(c => c.GetType().Name).Distinct().ToList();
+                report.Add($"{type.Name} : OK ({clickable.Count} cliquables, {(arrow.Count == 0 ? "tous avec la main" : "SANS MAIN : " + string.Join(", ", arrow))})");
             }
             catch (Exception ex)
             {
@@ -103,6 +108,25 @@ internal static class PageCapture
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var file = File.Create(path);
         encoder.Save(file);
+    }
+
+    private static IEnumerable<T> All<T>(DependencyObject root, Func<T, bool> match)
+        where T : DependencyObject
+    {
+        var stack = new Stack<DependencyObject>([root]);
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            if (node is T t && match(t))
+            {
+                yield return t;
+            }
+
+            for (var i = VisualTreeHelper.GetChildrenCount(node) - 1; i >= 0; i--)
+            {
+                stack.Push(VisualTreeHelper.GetChild(node, i));
+            }
+        }
     }
 
     private static T? Find<T>(DependencyObject root, Func<T, bool> match)

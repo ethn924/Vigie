@@ -1,6 +1,6 @@
 # État du projet
 
-Mis à jour : 2026-12-06 (v1.0.2).
+Mis à jour : 2026-12-06 (v1.0.3).
 
 ## Fait et testé
 
@@ -14,8 +14,11 @@ Mis à jour : 2026-12-06 (v1.0.2).
 - Release : `build/build-release.ps1` produit `artifacts/Vigie-Setup-x.y.z.exe` (47 Mo, autonome) et `SHA256SUMS.txt`.
 -## En cours
 
-- Rien : v1.0.2 publiée et installée sur la machine de développement (usure de 0 % d'un pont USB qui ne remplit aucun
-  compteur affichée comme absente au lieu d'un zéro par défaut).
+- Rien : v1.0.3 publiée et installée sur la machine de développement.
+- v1.0.2 : usure de 0 % d'un pont USB qui ne remplit aucun compteur affichée comme absente.
+- v1.0.3 : curseur « main » sur tout ce qui agit au clic (boutons, navigation, en-têtes de cartes, cases, interrupteurs,
+  listes déroulantes), posé une fois sur les classes de base ; flèche gardée sur les barres de défilement et les
+  contrôles désactivés.
 
 ## À vérifier (installation réelle, demande l'UAC)
 

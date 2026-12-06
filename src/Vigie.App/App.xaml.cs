@@ -1,6 +1,9 @@
 ﻿using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Vigie.App.Localization;
 using Vigie.App.Services;
@@ -13,6 +16,18 @@ public partial class App : Application
     private const string ShowEvent = @"Local\Vigie.App.Show";
     private Mutex? _mutex;
     private EventWaitHandle? _show;
+
+    /// <summary>
+    /// Hand cursor on everything that acts on click, set once as the default of the base classes so it also reaches
+    /// buttons inside control templates (navigation items, card and expander headers, toggles, check boxes, lists to
+    /// open). Disabled controls do not receive the mouse, so they keep the arrow. Scroll bar arrows keep it too.
+    /// </summary>
+    static App()
+    {
+        FrameworkElement.CursorProperty.OverrideMetadata(typeof(ButtonBase), new FrameworkPropertyMetadata(Cursors.Hand));
+        FrameworkElement.CursorProperty.OverrideMetadata(typeof(RepeatButton), new FrameworkPropertyMetadata(null));
+        FrameworkElement.CursorProperty.OverrideMetadata(typeof(ComboBox), new FrameworkPropertyMetadata(Cursors.Hand));
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {
