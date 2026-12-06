@@ -676,7 +676,7 @@ public partial class SettingsViewModel : ObservableObject
         new("WPF-UI", "MIT", "Interface Fluent"),
         new("CommunityToolkit.Mvvm", "MIT", "Liaison des vues"),
         new("Microsoft.Data.Sqlite / SQLite", "MIT / domaine public", "Historique local"),
-        new("DiskSpd (Microsoft)", "MIT", "Benchmark de stockage"),
+        new("DiskSpd (Microsoft)", "Licence Microsoft (binaire)", "Benchmark de stockage ; téléchargé depuis Microsoft à la première utilisation, jamais inclus"),
         new("PresentMon (Intel)", "MIT", "Mesure des images par seconde"),
     ];
 

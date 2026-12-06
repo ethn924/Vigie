@@ -25,6 +25,7 @@ public partial class BenchmarksViewModel : ObservableObject
     {
         Drives = [.. DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => d.Name[0])];
         _drive = Drives.FirstOrDefault(d => d == Path.GetPathRoot(Environment.SystemDirectory)![0]);
+        DiskBench.DownloadFolder = Path.Combine(_app.Paths.Data, "tools");
         DiskSpdAvailable = DiskBench.ToolPath() is not null;
         PresentMonAvailable = FrameCapture.ToolPath() is not null;
         RefreshGames();
@@ -39,7 +40,8 @@ public partial class BenchmarksViewModel : ObservableObject
 
     public ObservableCollection<string> RunningApps { get; } = [];
 
-    public bool DiskSpdAvailable { get; }
+    [ObservableProperty]
+    private bool _diskSpdAvailable;
 
     public bool PresentMonAvailable { get; }
 
@@ -161,17 +163,52 @@ public partial class BenchmarksViewModel : ObservableObject
     }, ct));
 
     [RelayCommand]
-    private Task RunDisk() => RunAsync($"Stockage {Drive}:", (p, ct) => DiskBench.RunAsync(Drive, _app.Paths.Data, 3, 5, p, ct));
+    private async Task RunDisk()
+    {
+        if (!DiskSpdAvailable && !await GetDiskSpdAsync())
+        {
+            return;
+        }
+
+        await RunAsync($"Stockage {Drive}:", (p, ct) => DiskBench.RunAsync(Drive, _app.Paths.Data, 3, 5, p, ct));
+    }
+
+    /// <summary>DiskSpd's licence forbids bundling it: it is fetched from Microsoft's own release, with the user's agreement.</summary>
+    private async Task<bool> GetDiskSpdAsync()
+    {
+        var text = new System.Windows.Controls.TextBlock
+        {
+            Text = $"Le test de stockage utilise DiskSpd, l'outil de mesure de Microsoft. Sa licence n'autorise pas Vigie à l'inclure : Vigie va le télécharger "
+                + $"depuis la page officielle de Microsoft sur GitHub ({DiskSpdDownloader.Size}) et vérifier son empreinte SHA-256. En l'utilisant, vous acceptez la licence de Microsoft (fichier DiskSpd-EULA.txt).",
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 460,
+        };
+        if (!await Dialogs.ConfirmAsync("Télécharger DiskSpd", text, "Télécharger"))
+        {
+            return false;
+        }
+
+        try
+        {
+            Status = "Téléchargement de DiskSpd…";
+            await DiskSpdDownloader.DownloadAsync(DiskBench.DownloadFolder!, CancellationToken.None);
+            DiskSpdAvailable = DiskBench.ToolPath() is not null;
+            Status = "DiskSpd téléchargé et vérifié.";
+            return DiskSpdAvailable;
+        }
+        catch (Exception ex)
+        {
+            Status = "Téléchargement de DiskSpd impossible : " + ex.Message;
+            return false;
+        }
+    }
 
     [RelayCommand]
     private async Task RunAll()
     {
         await RunCpu();
         await RunMemory();
-        if (DiskSpdAvailable)
-        {
-            await RunDisk();
-        }
+        await RunDisk();
     }
 
     [RelayCommand]

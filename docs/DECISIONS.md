@@ -11,7 +11,13 @@ Format : date — décision — raison — conséquence.
   évite la substitution du fichier entre le consentement UAC et la lecture.
 - 2026-12-06 — **PawnIO téléchargé à l'installation** depuis le GitHub officiel avec SHA-256 épinglé, case décochable :
   le paquet PawnIO.Setup n'a pas de licence de redistribution.
-- 2026-12-06 — **DiskSpd et PresentMon** redistribués (MIT), récupérés par `build/fetch-deps.ps1` avec SHA-256.
+- 2026-12-06 — **PresentMon redistribué** (MIT, licence jointe). **DiskSpd non redistribué** : le code source est MIT mais
+  le binaire publié par Microsoft est sous licence d'utilisation sans droit de redistribution ; l'app le télécharge depuis la
+  publication officielle à la première mesure de stockage, avec accord de l'utilisateur et SHA-256 épinglé.
+- 2026-12-06 — **Installateur non signé** : pas de certificat de signature de code ; jamais de faux certificat. SmartScreen
+  avertit au premier lancement, documenté dans le README. Mises à jour : empreinte SHA-256 publiée avec chaque version.
+- 2026-12-06 — **Publication autonome** (runtime .NET inclus) des trois programmes dans un seul dossier : rien à installer
+  à part, au prix d'un installateur plus lourd.
 - 2026-12-06 — **Pas de Spec Kit** (choix du mainteneur) : 4 fichiers de suivi suffisent.
 - 2026-12-06 — **Dépôt GitHub public**, commits signés de l'adresse noreply GitHub ; inventaire perso hors dépôt.
 - 2026-12-06 — **Matériel CPU/GPU/RAM/Stockage en onglets de « Matériel »** plutôt qu'entrées séparées de navigation.

@@ -156,11 +156,20 @@ public static class DiskBench
         ("Lecture aléatoire 4 Kio Q1T1", "-b4K -o1 -t1 -r", false),
     ];
 
+    /// <summary>
+    /// Microsoft's DiskSpd binaries are not redistributable: Vigie downloads the official release into this folder,
+    /// with the user's consent and a pinned SHA-256 (see the app's DiskSpdDownloader).
+    /// </summary>
+    public static string? DownloadFolder { get; set; }
+
     public static string? ToolPath(string? baseDirectory = null) => FindTool(baseDirectory ?? AppContext.BaseDirectory, Path.Combine("diskspd", "amd64", "diskspd.exe"), "diskspd.exe");
 
     internal static string? FindTool(string start, params string[] names)
     {
-        foreach (var dir in new[] { Path.Combine(start, "tools") }.Concat(Ancestors(start).Select(a => Path.Combine(a, "third_party"))))
+        var folders = new[] { Path.Combine(start, "tools") }
+            .Concat(DownloadFolder is null ? [] : [DownloadFolder])
+            .Concat(Ancestors(start).Select(a => Path.Combine(a, "third_party")));
+        foreach (var dir in folders)
         {
             foreach (var n in names)
             {

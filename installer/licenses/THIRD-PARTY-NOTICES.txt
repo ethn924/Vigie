@@ -1,0 +1,20 @@
+Vigie — composants tiers / third-party components
+=================================================
+
+Inclus dans l'installation / bundled
+------------------------------------
+- .NET 10 runtime and Windows Desktop runtime (Microsoft) — MIT License — https://github.com/dotnet/runtime
+- LibreHardwareMonitorLib 0.9.6 — Mozilla Public License 2.0 — source: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+  (unmodified; its own dependencies DiskInfoToolkit, HidSharp, RAMSPDToolkit-NDD are distributed under their respective licenses, see their NuGet pages)
+- WPF-UI 4.x (lepo.co) — MIT License — https://github.com/lepoco/wpfui
+- CommunityToolkit.Mvvm 8.x (.NET Foundation) — MIT License — https://github.com/CommunityToolkit/dotnet
+- Microsoft.Data.Sqlite / SQLitePCLRaw — MIT / Apache-2.0 — SQLite itself is public domain
+- Microsoft.Extensions.Hosting — MIT License
+- Intel PresentMon 2.6.1 (console) — MIT License, see PresentMon-LICENSE.txt — https://github.com/GameTechDev/PresentMon
+
+Non inclus, téléchargés seulement avec votre accord / not bundled, fetched only with your consent
+---------------------------------------------------------------------------------------------------
+- PawnIO 2.2.0 (namazso) — GPL-2.0 driver — https://github.com/namazso/PawnIO.Setup
+  Installed by the setup only when the corresponding box is ticked; downloaded from the official release, SHA-256 checked.
+- Microsoft DiskSpd 2.3 — Microsoft Software License Terms (binary) — https://github.com/microsoft/diskspd
+  Downloaded by Vigie from Microsoft's official release on first storage benchmark, SHA-256 checked.

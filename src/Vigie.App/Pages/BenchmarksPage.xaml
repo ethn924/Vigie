@@ -50,11 +50,11 @@
                         <StackPanel Margin="0,0,330,0">
                             <TextBlock FontWeight="SemiBold" Style="{StaticResource Body}" Text="Stockage (Microsoft DiskSpd)" />
                             <TextBlock Style="{StaticResource Caption}" Text="Crée un fichier de test de 1 Go (écrit une seule fois), puis ne fait que des lectures, cache désactivé : séquentiel 1 Mio, aléatoire 4 Kio en charge et à vide. 3 passes de 5 s par test, environ 1 min. Le fichier est supprimé à la fin." TextWrapping="Wrap" />
-                            <TextBlock Style="{StaticResource Caption}" Foreground="{StaticResource WarnBrush}" Text="DiskSpd est absent de cette installation." Visibility="{Binding DiskSpdAvailable, Converter={StaticResource InverseBoolToVisibility}}" />
+                            <TextBlock Style="{StaticResource Caption}" Foreground="{StaticResource InfoBrush}" Text="Premier test : Vigie propose de télécharger DiskSpd depuis la page officielle de Microsoft (3,4 Mo, empreinte vérifiée)." TextWrapping="Wrap" Visibility="{Binding DiskSpdAvailable, Converter={StaticResource InverseBoolToVisibility}}" />
                         </StackPanel>
                         <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                             <ComboBox Width="90" Margin="0,0,8,0" ItemsSource="{Binding Drives}" SelectedItem="{Binding Drive}" />
-                            <ui:Button Appearance="Secondary" Command="{Binding RunDiskCommand}" Content="Mesurer" IsEnabled="{Binding DiskSpdAvailable}" />
+                            <ui:Button Appearance="Secondary" Command="{Binding RunDiskCommand}" Content="Mesurer" />
                         </StackPanel>
                     </Grid>
                     <Separator />
