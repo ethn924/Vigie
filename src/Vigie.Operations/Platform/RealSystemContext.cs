@@ -32,6 +32,48 @@ public sealed class RealSystemContext : ISystemContext
     public IProcessTuning Processes { get; } = new RealProcesses();
 
     public INetworkMaintenance Network { get; } = new RealNetwork();
+
+    public IScheduledTasks Tasks { get; } = new RealScheduledTasks();
+}
+
+/// <summary>Task Scheduler through its COM API. Only the Enabled flag is ever written.</summary>
+internal sealed class RealScheduledTasks : IScheduledTasks
+{
+    private static T WithTask<T>(string path, Func<dynamic, T> action)
+    {
+        var type = Type.GetTypeFromProgID("Schedule.Service") ?? throw new InvalidOperationException("Planificateur de tâches indisponible.");
+        dynamic service = Activator.CreateInstance(type)!;
+        try
+        {
+            service.Connect();
+            var cut = path.LastIndexOf('\\');
+            dynamic folder = service.GetFolder(cut <= 0 ? @"\" : path[..cut]);
+            dynamic task = folder.GetTask(path[(cut + 1)..]);
+            return action(task);
+        }
+        finally
+        {
+            System.Runtime.InteropServices.Marshal.FinalReleaseComObject(service);
+        }
+    }
+
+    public bool? IsEnabled(string path)
+    {
+        try
+        {
+            return WithTask(path, t => (bool)t.Enabled);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    public void SetEnabled(string path, bool enabled) => WithTask<object?>(path, t =>
+    {
+        t.Enabled = enabled;
+        return null;
+    });
 }
 
 internal sealed class RealRegistry : IRegistryStore

@@ -439,6 +439,75 @@ public sealed class ProcessTuningOperation(ISystemContext context) : IOperation
     }
 }
 
+/// <summary>Re-enables (or disables) one of Windows' own maintenance tasks. Only tasks on the list below can be touched.</summary>
+public sealed class ScheduledTaskOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "maintenance.setScheduledTask";
+
+    public const string DriveOptimization = @"\Microsoft\Windows\Defrag\ScheduledDefrag";
+
+    private static readonly Dictionary<string, string> Allowed = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [DriveOptimization] = "Optimisation planifiée des lecteurs (TRIM / défragmentation HDD)",
+    };
+
+    public string Id => OpId;
+
+    public string Title => "Tâche de maintenance Windows";
+
+    public Reversibility Reversibility => Reversibility.Reversible;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    public bool RequiresElevation(OperationRequest request) => true;
+
+    public ValidationResult Validate(OperationRequest r)
+    {
+        if (r.Get("task") is not { } t || !Allowed.ContainsKey(t))
+        {
+            return ValidationResult.Fail("Tâche hors liste autorisée.");
+        }
+
+        return r.Get("enabled") is "true" or "false" ? ValidationResult.Ok : ValidationResult.Fail("Paramètre enabled invalide.");
+    }
+
+    public Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        var task = r.Get("task")!;
+        var now = context.Tasks.IsEnabled(task);
+        var want = r.Get("enabled") == "true";
+        return Task.FromResult(new Inspection(now is not null, now is null ? ["La tâche est introuvable ou illisible."] : [Allowed[task]],
+            now is null ? "inconnu" : now.Value ? "Activée" : "Désactivée", want ? "Activée" : "Désactivée", [], now == want));
+    }
+
+    public Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) =>
+        Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?>
+        {
+            ["task"] = r.Get("task"),
+            ["enabled"] = context.Tasks.IsEnabled(r.Get("task")!) is { } e ? (e ? "true" : "false") : null,
+        }));
+
+    public Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
+    {
+        context.Tasks.SetEnabled(r.Get("task")!, r.Get("enabled") == "true");
+        return Task.FromResult(StepResult.Ok(r.Get("enabled") == "true" ? "Tâche activée." : "Tâche désactivée."));
+    }
+
+    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct) =>
+        Task.FromResult(context.Tasks.IsEnabled(r.Get("task")!) == (r.Get("enabled") == "true") ? StepResult.Ok("État relu conforme.") : StepResult.Fail("L'état de la tâche n'a pas changé."));
+
+    public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct)
+    {
+        if (backup.Get("enabled") is not { } e || backup.Get("task") is not { } t || !Allowed.ContainsKey(t))
+        {
+            return Task.FromResult(StepResult.Fail("Sauvegarde incomplète."));
+        }
+
+        context.Tasks.SetEnabled(t, e == "true");
+        return Task.FromResult(context.Tasks.IsEnabled(t) == (e == "true") ? StepResult.Ok("État initial restauré.") : StepResult.Fail("Restauration refusée."));
+    }
+}
+
 public static class Catalog
 {
     /// <summary>The complete whitelist. Nothing else can run, in the app or in the elevated helper.</summary>
@@ -454,5 +523,6 @@ public static class Catalog
         .Register(RepairOperation.OpId, c => new RepairOperation(c))
         .Register(TempCleanupOperation.OpId, c => new TempCleanupOperation(c))
         .Register(FlushDnsOperation.OpId, c => new FlushDnsOperation(c))
-        .Register(ProcessTuningOperation.OpId, c => new ProcessTuningOperation(c));
+        .Register(ProcessTuningOperation.OpId, c => new ProcessTuningOperation(c))
+        .Register(ScheduledTaskOperation.OpId, c => new ScheduledTaskOperation(c));
 }

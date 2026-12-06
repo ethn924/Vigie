@@ -75,6 +75,8 @@ public sealed class TransactionRunnerTests
         public IProcessTuning Processes => throw new NotSupportedException();
 
         public INetworkMaintenance Network => throw new NotSupportedException();
+
+        public IScheduledTasks Tasks => throw new NotSupportedException();
     }
 
     private static (TransactionRunner Runner, State State, InMemoryJournal Journal) Build(Dictionary<string, string?>? failures = null)

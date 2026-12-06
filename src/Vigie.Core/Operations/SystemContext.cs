@@ -25,6 +25,8 @@ public interface ISystemContext
     IProcessTuning Processes { get; }
 
     INetworkMaintenance Network { get; }
+
+    IScheduledTasks Tasks { get; }
 }
 
 public enum RegistryRoot
@@ -217,4 +219,13 @@ public interface IProcessTuning
 public interface INetworkMaintenance
 {
     Task<StepResult> FlushDnsAsync(CancellationToken ct);
+}
+
+/// <summary>Windows Task Scheduler, limited to reading and toggling the Enabled flag of an existing task.</summary>
+public interface IScheduledTasks
+{
+    /// <summary>Null when the task does not exist or cannot be read.</summary>
+    bool? IsEnabled(string path);
+
+    void SetEnabled(string path, bool enabled);
 }

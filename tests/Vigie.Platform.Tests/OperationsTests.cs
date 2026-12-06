@@ -30,7 +30,7 @@ public sealed class OperationsTests
         [
             "power.setActivePlan", "startup.setEnabled", "gpu.setPreference", "gaming.setGameMode", "gaming.setHags",
             "gaming.setBackgroundRecording", "storage.optimize", "system.restorePoint", "system.repair", "cleanup.files",
-            "network.flushDns", "process.tune",
+            "network.flushDns", "process.tune", "maintenance.setScheduledTask",
         ];
         Assert.Equal(expected.Order(), Catalog.Create().Ids.Order());
     }
@@ -225,6 +225,26 @@ public sealed class OperationsTests
             Directory.Delete(outsideDir, true);
             dir.Delete(true);
         }
+    }
+
+    [Fact]
+    public async Task Simulated_scheduled_task_toggle_leaves_real_task_untouched()
+    {
+        var real = new RealSystemContext();
+        var before = real.Tasks.IsEnabled(ScheduledTaskOperation.DriveOptimization);
+        if (before is null)
+        {
+            return; // Task unreadable on this PC.
+        }
+
+        var sim = new SimulatedSystemContext(real);
+        var (result, _, _) = await Run(sim, OperationRequest.Of(ScheduledTaskOperation.OpId, ("task", ScheduledTaskOperation.DriveOptimization), ("enabled", before.Value ? "false" : "true")));
+        Assert.Equal(TransactionStatus.Committed, result.Status);
+        Assert.Equal(!before, sim.Tasks.IsEnabled(ScheduledTaskOperation.DriveOptimization));
+        Assert.Equal(before, real.Tasks.IsEnabled(ScheduledTaskOperation.DriveOptimization));
+
+        var (refused, _, _) = await Run(sim, OperationRequest.Of(ScheduledTaskOperation.OpId, ("task", @"\Microsoft\Windows\WindowsUpdate\Scheduled Start"), ("enabled", "false")));
+        Assert.Equal(TransactionStatus.RejectedBeforeChanges, refused.Status);
     }
 
     [Fact]

@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace Vigie.Collectors.Inventory;
 
-public sealed record DisplayMode(string DeviceName, string Adapter, int Width, int Height, int RefreshHz, bool Primary);
+public sealed record DisplayMode(string DeviceName, string Adapter, int Width, int Height, int RefreshHz, bool Primary, int MaxRefreshHz);
 
 /// <summary>Current mode of every active display, through EnumDisplayDevices / EnumDisplaySettings (no rights needed).</summary>
 public static partial class DisplayModes
@@ -22,7 +22,20 @@ public static partial class DisplayModes
                 var mode = new DevMode { dmSize = (short)Marshal.SizeOf<DevMode>() };
                 if (EnumDisplaySettingsW(dev.DeviceName, EnumCurrentSettings, ref mode))
                 {
-                    result.Add(new DisplayMode(dev.DeviceName, dev.DeviceString, mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency, (dev.StateFlags & PrimaryDevice) != 0));
+                    // Highest refresh rate the driver offers at the current resolution.
+                    var max = mode.dmDisplayFrequency;
+                    var any = new DevMode { dmSize = (short)Marshal.SizeOf<DevMode>() };
+                    for (var m = 0; EnumDisplaySettingsW(dev.DeviceName, m, ref any); m++)
+                    {
+                        if (any.dmPelsWidth == mode.dmPelsWidth && any.dmPelsHeight == mode.dmPelsHeight && any.dmDisplayFrequency > max)
+                        {
+                            max = any.dmDisplayFrequency;
+                        }
+
+                        any = new DevMode { dmSize = (short)Marshal.SizeOf<DevMode>() };
+                    }
+
+                    result.Add(new DisplayMode(dev.DeviceName, dev.DeviceString, mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency, (dev.StateFlags & PrimaryDevice) != 0, max));
                 }
             }
 

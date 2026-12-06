@@ -20,6 +20,7 @@ public sealed class SimulatedSystemContext : ISystemContext
         Files = new SimFiles(real.Files, Record);
         Processes = new SimProcesses(real.Processes, Record);
         Network = new SimNetwork(Record);
+        Tasks = new SimTasks(real.Tasks, Record);
         IsElevated = true;
     }
 
@@ -43,6 +44,8 @@ public sealed class SimulatedSystemContext : ISystemContext
     public IProcessTuning Processes { get; }
 
     public INetworkMaintenance Network { get; }
+
+    public IScheduledTasks Tasks { get; }
 
     public IReadOnlyList<string> Changes
     {
@@ -222,6 +225,28 @@ public sealed class SimulatedSystemContext : ISystemContext
         {
             record("Vidage du cache DNS");
             return Task.FromResult(StepResult.Ok("[Simulation] cache DNS non vidé."));
+        }
+    }
+
+    private sealed class SimTasks(IScheduledTasks real, Action<string> record) : IScheduledTasks
+    {
+        private readonly Dictionary<string, bool> _overlay = new(StringComparer.OrdinalIgnoreCase);
+
+        public bool? IsEnabled(string path)
+        {
+            lock (_overlay)
+            {
+                return _overlay.TryGetValue(path, out var v) ? v : real.IsEnabled(path);
+            }
+        }
+
+        public void SetEnabled(string path, bool enabled)
+        {
+            record($"Tâche planifiée {path} : {(enabled ? "activée" : "désactivée")}");
+            lock (_overlay)
+            {
+                _overlay[path] = enabled;
+            }
         }
     }
 }
