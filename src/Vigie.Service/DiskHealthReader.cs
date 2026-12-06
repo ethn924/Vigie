@@ -36,7 +36,9 @@ public sealed class DiskHealthReader(HardwareSensors sensors)
 
                 // Windows reports 0 for counters a drive does not implement: 0 is kept only where it is a real reading.
                 double? temp = c?.Long("Temperature") is > 0 and var t ? t : Lhm(SensorKind.Temperature, "Temperature");
-                double? wear = c?.Long("Wear") is { } w && (w > 0 || smart.Count == 0) ? w : null;
+                // A wear of 0 counts only when the drive fills its counters at all (USB bridges report all zeros).
+                var countersFilled = c?.Long("Temperature") is > 0 || c?.Long("PowerOnHours") is > 0;
+                double? wear = c?.Long("Wear") is { } w && (w > 0 || (countersFilled && smart.Count == 0)) ? w : null;
                 double? remaining = Lhm(SensorKind.Level, "Percentage Used") ?? (Lhm(SensorKind.Level, "Remaining Life") is { } rl ? 100 - rl : null);
                 var sources = new List<string>();
                 if (c is not null)

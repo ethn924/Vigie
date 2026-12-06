@@ -14,12 +14,11 @@ Mis à jour : 2026-12-06 (v1.0.1).
 - Release : `build/build-release.ps1` produit `artifacts/Vigie-Setup-x.y.z.exe` (47 Mo, autonome) et `SHA256SUMS.txt`.
 -## En cours
 
-- Publication v1.0.1 et mise à niveau 1.0.0 vers 1.0.1 sur la machine de développement.
+- Non publié (prochaine version) : une usure de 0 % renvoyée par un pont USB qui ne remplit aucun compteur n'est plus
+  affichée (valeur absente au lieu d'un zéro par défaut).
 
 ## À vérifier (installation réelle, demande l'UAC)
 
-- Mise à niveau 1.0.0 vers 1.0.1 : service arrêté puis redémarré, réglages conservés.
-- Compteurs de fiabilité Windows via le service (heures, erreurs) après la 1.0.1.
 - Refus d'UAC sur une action d'administration.
 - Fonctionnement hors ligne (pas de mise à jour, DiskSpd indisponible proprement).
 - Désinstallation : service supprimé, fichiers retirés, question sur les données.
@@ -50,5 +49,4 @@ Mis à jour : 2026-12-06 (v1.0.1).
 
 ## Prochaine action
 
-Publier la v1.0.1, mettre à niveau la machine de développement, relire le canal du service (compteurs de fiabilité),
-puis dérouler le reste de la liste « À vérifier ».
+Dérouler le reste de la liste « À vérifier » (refus d'UAC, hors ligne, désinstallation), puis publier la version suivante.

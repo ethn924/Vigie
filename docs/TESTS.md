@@ -26,6 +26,9 @@
 - Mise à niveau silencieuse avec Vigie ouvert : annulée par la question « fermer l'application ? » (code 5) ;
   corrigé par `CloseApplications=force`.
 - Analyse réelle après un nettoyage de 34,8 Go : la suggestion de nettoyage disparaît (reste 152 Mo sous le seuil).
+- Mise à niveau silencieuse 1.0.0 vers 1.0.1 (UAC acceptée) : code 0, service redémarré en 1.0.1 (LocalSystem),
+  compteurs de fiabilité Windows associés aux deux disques, journal de démarrage vide expliqué (DPS désactivé).
+  Windows ne fournit ni heures de fonctionnement ni erreurs pour ces disques (vérifié aussi en administrateur).
 - Interface v1.0.1 rendue hors écran : 13 pages sans erreur, page Optimiser relue (carte mise en avant, « Ignorer »).
 
 ## Restant à vérifier sur une installation réelle
