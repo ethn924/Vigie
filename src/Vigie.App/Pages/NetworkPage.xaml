@@ -6,7 +6,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="Réseau">
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel>
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Nav_Network}" />
             <TextBlock Style="{StaticResource PageSubtitle}" Text="Vigie mesure et explique. Il ne modifie ni la pile TCP/IP ni le registre réseau : ces « réglages miracles » n'améliorent rien sur Windows 10/11." />
 

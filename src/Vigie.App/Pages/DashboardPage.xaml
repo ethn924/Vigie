@@ -27,7 +27,7 @@
     </Page.Resources>
 
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel>
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Nav_Dashboard}" />
             <TextBlock Style="{StaticResource PageSubtitle}" Text="{Binding Machine}" />
 

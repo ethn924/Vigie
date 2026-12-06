@@ -6,7 +6,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="Diagnostic">
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel>
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
             <Grid>
                 <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Nav_Diagnostics}" />
                 <ui:Button HorizontalAlignment="Right" Appearance="Secondary" Command="{Binding RefreshCommand}" Content="{l:Loc Common_Reanalyze}" />

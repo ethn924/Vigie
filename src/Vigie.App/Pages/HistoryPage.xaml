@@ -8,7 +8,7 @@
     x:Name="Root"
     Title="Historique">
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel>
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
             <Grid>
                 <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Nav_History}" />
                 <ui:Button HorizontalAlignment="Right" Appearance="Secondary" Command="{Binding OpenFolderCommand}" Content="Ouvrir le dossier des journaux" />

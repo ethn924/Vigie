@@ -11,7 +11,7 @@
         </Style>
     </Page.Resources>
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel>
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Nav_Settings}" />
             <TextBlock Style="{StaticResource PageSubtitle}">
                 <Run Text="Vigie" /> <Run Text="{Binding Version, Mode=OneWay}" /> · <Hyperlink Command="{Binding OpenProjectCommand}">page du projet</Hyperlink>

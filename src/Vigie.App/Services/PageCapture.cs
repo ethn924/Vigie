@@ -55,29 +55,39 @@ internal static class PageCapture
             report.Add("Analyse : " + ex.Message);
         }
 
-        foreach (var type in Pages)
+        // Three window sizes: the default one, a maximized full HD screen, a small window.
+        foreach (var (tag, width, height) in new[] { ("", 1440.0, 900.0), ("-1080p", 1920.0, 1080.0), ("-petite", 1024.0, 700.0) })
         {
-            try
+            window.Width = width;
+            window.Height = height;
+            report.Add($"--- Fenêtre {width}x{height}");
+            foreach (var type in Pages)
             {
-                window.NavigateTo(type);
-                await Task.Delay(type == typeof(StartupPage) || type == typeof(GamingPage) || type == typeof(SecurityPage) ? 6000 : 2500);
-                window.UpdateLayout();
-                Save(Render(window, window.ActualWidth, window.ActualHeight, null), Path.Combine(folder, type.Name + ".png"));
-
-                if (Find<ScrollViewer>(window, s => s.Content is FrameworkElement && s.Name != "PART_ContentScrollViewer" && s.ExtentHeight > s.ViewportHeight) is { Content: FrameworkElement content })
+                try
                 {
-                    Save(Render(content, content.ActualWidth, content.ActualHeight, (Brush)new BrushConverter().ConvertFrom("#202020")!),
-                        Path.Combine(folder, type.Name + "-full.png"));
-                }
+                    window.NavigateTo(type);
+                    var slow = type == typeof(StartupPage) || type == typeof(GamingPage) || type == typeof(SecurityPage);
+                    await Task.Delay(tag.Length == 0 ? (slow ? 6000 : 2500) : 1200);
+                    window.UpdateLayout();
+                    Save(Render(window, window.ActualWidth, window.ActualHeight, null), Path.Combine(folder, type.Name + tag + ".png"));
 
-                // Every clickable control that can be used must show the hand cursor.
-                var clickable = All<Control>(window, c => (c is ButtonBase and not RepeatButton or ComboBox) && c.IsVisible && c.IsEnabled).ToList();
-                var arrow = clickable.Where(c => c.Cursor != Cursors.Hand).Select(c => c.GetType().Name).Distinct().ToList();
-                report.Add($"{type.Name} : OK ({clickable.Count} cliquables, {(arrow.Count == 0 ? "tous avec la main" : "SANS MAIN : " + string.Join(", ", arrow))})");
-            }
-            catch (Exception ex)
-            {
-                report.Add($"{type.Name} : ERREUR {ex}");
+                    if (tag.Length == 0 && Find<ScrollViewer>(window, s => s.Content is FrameworkElement && s.ExtentHeight > s.ViewportHeight + 1) is { Content: FrameworkElement content })
+                    {
+                        Save(Render(content, content.ActualWidth, content.ActualHeight, (Brush)new BrushConverter().ConvertFrom("#202020")!),
+                            Path.Combine(folder, type.Name + "-full.png"));
+                    }
+
+                    // Every clickable control that can be used must show the hand cursor.
+                    var clickable = All<Control>(window, c => (c is ButtonBase and not RepeatButton or ComboBox) && c.IsVisible && c.IsEnabled).ToList();
+                    var arrow = clickable.Where(c => c.Cursor != Cursors.Hand).Select(c => c.GetType().Name).Distinct().ToList();
+                    report.Add($"{type.Name} : OK ({clickable.Count} cliquables, {(arrow.Count == 0 ? "tous avec la main" : "SANS MAIN : " + string.Join(", ", arrow))})");
+                    report.Add("    défilement : " + await WheelAsync(window, type));
+                    report.Add("    largeur : " + Overflow(window, type));
+                }
+                catch (Exception ex)
+                {
+                    report.Add($"{type.Name} : ERREUR {ex}");
+                }
             }
         }
 
@@ -108,6 +118,120 @@ internal static class PageCapture
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var file = File.Create(path);
         encoder.Save(file);
+    }
+
+    /// <summary>
+    /// Turns the mouse wheel over a text near the top of the page, as Windows does (preview then bubbling event), and
+    /// says whether the page moved. A page longer than the window that does not move is a defect.
+    /// </summary>
+    private static async Task<string> WheelAsync(Window window, Type pageType)
+    {
+        if (Find<Page>(window, p => p.GetType() == pageType) is not { } page)
+        {
+            return "page introuvable";
+        }
+
+        var target = All<TextBlock>(page, t => t.IsVisible && t.ActualHeight > 0).Skip(6).FirstOrDefault();
+        if (target is null)
+        {
+            return "aucun élément sous la souris";
+        }
+
+        var text = await WheelOverAsync(window, () => target, 1);
+        // Over a list that scrolls on its own: once at its end, the page must take over.
+        // The mouse stays at one point over the list, as a real one does (rows under it change as it scrolls).
+        if (All<DataGrid>(page, g => g.IsVisible && g.ActualHeight > 80).FirstOrDefault() is { } grid)
+        {
+            var point = new Point(grid.ActualWidth / 2, grid.ActualHeight * 0.7);
+            text += " ; molette sur une liste : " + await WheelOverAsync(window, () => grid.InputHitTest(point) as FrameworkElement ?? grid, 40);
+        }
+
+        return text;
+    }
+
+    private static async Task<string> WheelOverAsync(Window window, Func<FrameworkElement> under, int notches)
+    {
+        var target = under();
+        var viewers = new List<ScrollViewer>();
+        for (var node = VisualTreeHelper.GetParent(target); node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is ScrollViewer { IsVisible: true } v && v.ExtentHeight > v.ViewportHeight + 1)
+            {
+                viewers.Add(v);
+            }
+        }
+
+        if (viewers.Count == 0)
+        {
+            return "page plus courte que la fenêtre (rien à faire défiler)";
+        }
+
+        var before = viewers.Select(v => v.VerticalOffset).ToList();
+        for (var i = 0; i < notches; i++)
+        {
+            var at = under();
+            var args = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+            at.RaiseEvent(args);
+            if (!args.Handled)
+            {
+                args.RoutedEvent = UIElement.MouseWheelEvent;
+                at.RaiseEvent(args);
+            }
+
+            window.UpdateLayout();
+            await Task.Delay(20);
+        }
+
+        window.UpdateLayout();
+        await Task.Delay(150);
+        window.UpdateLayout();
+        var moved = viewers.Where((v, i) => v.VerticalOffset > before[i]).ToList();
+        // With several nested areas, the outermost (the page) must have moved too once the inner one reached its end.
+        var ok = notches == 1 ? moved.Count > 0 : moved.Contains(viewers[^1]);
+        var shape = string.Join(" ; ", viewers.Select((v, i) => $"{v.Name}{v.GetType().Name} {v.ViewportHeight:0}/{v.ExtentHeight:0} décalage {before[i]:0}->{v.VerticalOffset:0}"))
+            + $" ; souris sur {target.GetType().Name} « {(target as TextBlock)?.Text} »";
+        foreach (var v in viewers)
+        {
+            v.ScrollToTop();
+        }
+
+        window.UpdateLayout();
+        return (ok ? "OK" : "BLOQUÉ") + " [" + shape + "]";
+    }
+
+    /// <summary>Cards, buttons and fields that stick out of the page (cut off on the right or the left).</summary>
+    private static string Overflow(Window window, Type pageType)
+    {
+        if (Find<Page>(window, p => p.GetType() == pageType) is not { } page)
+        {
+            return "page introuvable";
+        }
+
+        var bad = All<FrameworkElement>(page, e => e is Border or ButtonBase or TextBox or ComboBox && e.IsVisible && e.ActualWidth > 0 && !InHorizontalScroller(e, page))
+            .Where(e =>
+            {
+                var r = e.TransformToAncestor(page).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight));
+                return r.Right > page.ActualWidth + 1 || r.Left < -1;
+            })
+            .Select(e => e.GetType().Name + (e.Name.Length > 0 ? "#" + e.Name : string.Empty))
+            .Distinct()
+            .Take(6)
+            .ToList();
+        return bad.Count == 0 ? "aucun débordement" : "DÉBORDEMENT : " + string.Join(", ", bad);
+    }
+
+    /// <summary>Inside a table that scrolls sideways on purpose (a wide data grid).</summary>
+    private static bool InHorizontalScroller(DependencyObject element, DependencyObject page)
+    {
+        for (var node = VisualTreeHelper.GetParent(element); node is not null && node != page; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is ScrollViewer { HorizontalScrollBarVisibility: not ScrollBarVisibility.Disabled })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static IEnumerable<T> All<T>(DependencyObject root, Func<T, bool> match)

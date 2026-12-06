@@ -6,7 +6,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="Benchmarks">
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel>
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Nav_Benchmarks}" />
             <TextBlock Style="{StaticResource PageSubtitle}" Text="Mesurez avant et après un changement. Chaque test est répété ; Vigie affiche la marge d'erreur et ne parle d'amélioration que si l'écart la dépasse." />
 

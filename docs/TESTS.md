@@ -29,6 +29,12 @@
 - Mise à niveau silencieuse 1.0.0 vers 1.0.1 (UAC acceptée) : code 0, service redémarré en 1.0.1 (LocalSystem),
   compteurs de fiabilité Windows associés aux deux disques, journal de démarrage vide expliqué (DPS désactivé).
   Windows ne fournit ni heures de fonctionnement ni erreurs pour ces disques (vérifié aussi en administrateur).
+- Contrôle qualité de l'interface (v1.0.5), automatique, hors écran (`Vigie.exe --capture <dossier>`, build Debug) :
+  13 pages en 1440x900, 1920x1080 et 1024x700. Pour chaque page et chaque taille : molette simulée comme Windows
+  (aperçu puis événement) au-dessus du contenu, et 40 crans au-dessus d'une liste à un point fixe (la page doit prendre
+  le relais au bout de la liste) ; débordement à gauche ou à droite des cartes, boutons et champs ; curseur main sur
+  tout contrôle cliquable. Résultat : 39 pages contrôlées, 29 défilements et 9 listes OK (10 pages plus courtes que la
+  fenêtre), aucun débordement, main partout. Ce contrôle a trouvé le défilement bloqué de la v1.0.4 (9 pages).
 - Curseur (v1.0.3) : la capture hors écran parcourt chaque page et vérifie que tout contrôle cliquable visible et actif
   affiche la main : 13 pages, 408 contrôles, aucun écart (ligne par page dans `capture-report.txt`).
 - Optimisation réelle (TRIM de C: via l'UAC) : message d'erreur « invalid JSON literal » alors que la transaction était

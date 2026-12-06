@@ -1,6 +1,6 @@
 # État du projet
 
-Mis à jour : 2026-12-06 (v1.0.4).
+Mis à jour : 2026-12-06 (v1.0.5).
 
 ## Fait et testé
 
@@ -14,7 +14,7 @@ Mis à jour : 2026-12-06 (v1.0.4).
 - Release : `build/build-release.ps1` produit `artifacts/Vigie-Setup-x.y.z.exe` (47 Mo, autonome) et `SHA256SUMS.txt`.
 -## En cours
 
-- Rien : v1.0.4 publiée et installée sur la machine de développement.
+- Rien : v1.0.5 publiée et installée sur la machine de développement.
 - v1.0.2 : usure de 0 % d'un pont USB qui ne remplit aucun compteur affichée comme absente.
 - v1.0.3 : curseur « main » sur tout ce qui agit au clic (boutons, navigation, en-têtes de cartes, cases, interrupteurs,
   listes déroulantes), posé une fois sur les classes de base ; flèche gardée sur les barres de défilement et les
@@ -24,6 +24,11 @@ Mis à jour : 2026-12-06 (v1.0.4).
     écriture des lignes sous verrou, ligne abîmée ignorée côté app au lieu d'arrêter l'optimisation ;
   - TRIM : la date de dernière optimisation tient compte du journal Windows (Defrag 258), donc d'un TRIM manuel ;
     la suggestion ne revient plus juste après.
+- v1.0.5 :
+  - molette : une zone qui ne peut plus défiler (page, liste arrivée au bout, champ de texte) passe la molette à la
+    première zone parente qui le peut (règle globale) ; plus aucune page bloquée ;
+  - plein écran : colonne de contenu limitée à 1240 px et centrée ;
+  - titres des suggestions alignés, avec ou sans case à cocher.
 
 ## À vérifier (installation réelle, demande l'UAC)
 

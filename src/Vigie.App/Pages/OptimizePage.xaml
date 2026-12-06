@@ -7,7 +7,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="Optimiser">
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel>
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Optimize_Button}" />
             <TextBlock Style="{StaticResource PageSubtitle}" Text="Diagnostic, détection, évaluation, plan, présentation, préparation, exécution, vérification, bilan. Vigie ne propose que ce qui est mesuré et justifié ; il sait aussi conclure qu'il n'y a rien à faire." />
 

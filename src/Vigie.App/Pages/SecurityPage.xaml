@@ -6,7 +6,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="Sécurité">
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel>
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
             <Grid>
                 <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Nav_Security}" />
                 <ui:Button HorizontalAlignment="Right" Appearance="Secondary" Command="{Binding ReloadCommand}" Content="{l:Loc Common_Refresh}" />

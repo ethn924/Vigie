@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Vigie.App.Localization;
 using Vigie.App.Services;
@@ -27,6 +28,48 @@ public partial class App : Application
         FrameworkElement.CursorProperty.OverrideMetadata(typeof(ButtonBase), new FrameworkPropertyMetadata(Cursors.Hand));
         FrameworkElement.CursorProperty.OverrideMetadata(typeof(RepeatButton), new FrameworkPropertyMetadata(null));
         FrameworkElement.CursorProperty.OverrideMetadata(typeof(ComboBox), new FrameworkPropertyMetadata(Cursors.Hand));
+
+        // A list or text box inside a page must never trap the wheel: at its end, the page scrolls instead.
+        EventManager.RegisterClassHandler(typeof(ScrollViewer), UIElement.PreviewMouseWheelEvent, new MouseWheelEventHandler(PassWheelAtEdge));
+    }
+
+    private static void PassWheelAtEdge(object sender, MouseWheelEventArgs e)
+    {
+        // Only the scroll area closest to the mouse decides; the wheel event tunnels through every outer one first.
+        if (e.Handled || sender is not ScrollViewer viewer || ClosestScrollViewer(e.OriginalSource as DependencyObject) != viewer)
+        {
+            return;
+        }
+
+        if (CanScroll(viewer, e.Delta))
+        {
+            return;
+        }
+
+        // Hand the wheel straight to the first outer area that can still move (a full-height page area in between
+        // would swallow a bubbling event without scrolling).
+        for (var node = VisualTreeHelper.GetParent(viewer); node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is ScrollViewer outer && CanScroll(outer, e.Delta))
+            {
+                e.Handled = true;
+                outer.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = UIElement.MouseWheelEvent, Source = outer });
+                return;
+            }
+        }
+    }
+
+    private static bool CanScroll(ScrollViewer viewer, int delta) =>
+        delta > 0 ? viewer.VerticalOffset > 0 : viewer.VerticalOffset < viewer.ScrollableHeight;
+
+    private static ScrollViewer? ClosestScrollViewer(DependencyObject? node)
+    {
+        while (node is not null and not ScrollViewer)
+        {
+            node = node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
+        }
+
+        return node as ScrollViewer;
     }
 
     protected override void OnStartup(StartupEventArgs e)

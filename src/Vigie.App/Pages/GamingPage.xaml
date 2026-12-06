@@ -11,7 +11,7 @@
         </Style>
     </Page.Resources>
     <ScrollViewer Style="{StaticResource PageScroll}">
-        <StackPanel>
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
             <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Nav_Gaming}" />
             <TextBlock Style="{StaticResource PageSubtitle}" Text="Réglages de Windows qui comptent vraiment pour le jeu. Vigie ne s'injecte jamais dans un jeu : la mesure des images par seconde passe par PresentMon (Benchmarks), l'outil de suivi d'images d'Intel utilisé par l'industrie." />
 
