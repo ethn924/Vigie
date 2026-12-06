@@ -24,6 +24,7 @@
     <c:CoverageToBrushConverter x:Key="CoverageToBrush" />
     <c:ScoreToBrushConverter x:Key="ScoreToBrush" />
     <c:EnumLabelConverter x:Key="EnumLabel" />
+    <c:InverseBooleanConverter x:Key="InverseBool" />
     <c:CountToVisibilityConverter x:Key="CountToVisibility" />
     <c:CountToVisibilityConverter x:Key="ZeroToVisibility" Invert="True" />
 

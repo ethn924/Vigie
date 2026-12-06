@@ -75,6 +75,15 @@ public partial class SecurityPage : Page
     }
 }
 
+public partial class BenchmarksPage : Page
+{
+    public BenchmarksPage()
+    {
+        InitializeComponent();
+        DataContext = new BenchmarksViewModel();
+    }
+}
+
 public partial class HistoryPage : Page
 {
     public HistoryPage()

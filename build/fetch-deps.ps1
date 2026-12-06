@@ -1,9 +1,13 @@
 # Downloads the third-party tools Vigie bundles, from their official GitHub releases,
 # and refuses any file whose SHA-256 does not match the pinned value.
 [CmdletBinding()]
-param([string]$Destination = (Join-Path $PSScriptRoot '..\third_party'))
+param([string]$Destination)
 
 $ErrorActionPreference = 'Stop'
+if (-not $Destination) {
+    # Windows PowerShell 5.1 leaves $PSScriptRoot empty inside param defaults.
+    $Destination = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) '..\third_party'
+}
 $deps = @(
     @{ Name = 'DiskSpd.zip'; Url = 'https://github.com/microsoft/diskspd/releases/download/v2.3/DiskSpd.ZIP';
        Sha256 = '18609981e8b04b4f645f1fd182ad0541615fe71722de36a9a933c54f747218a3'; Expand = 'diskspd' },

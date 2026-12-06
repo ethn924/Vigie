@@ -62,6 +62,9 @@
                 <ui:NavigationViewItem Content="{l:Loc Nav_Security}" TargetPageType="{x:Type p:SecurityPage}">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="ShieldCheckmark24" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="{l:Loc Nav_Benchmarks}" TargetPageType="{x:Type p:BenchmarksPage}">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Gauge24" /></ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="{l:Loc Nav_Coverage}" TargetPageType="{x:Type p:CoveragePage}">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="DataUsage24" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>

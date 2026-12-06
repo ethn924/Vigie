@@ -19,7 +19,7 @@ internal static class PageCapture
     private static readonly Type[] Pages =
     [
         typeof(DashboardPage), typeof(OptimizePage), typeof(HardwarePage), typeof(DiagnosticsPage), typeof(StartupPage), typeof(GamingPage),
-        typeof(NetworkPage), typeof(MaintenancePage), typeof(SecurityPage), typeof(CoveragePage), typeof(HistoryPage), typeof(SettingsPage),
+        typeof(NetworkPage), typeof(MaintenancePage), typeof(SecurityPage), typeof(BenchmarksPage), typeof(CoveragePage), typeof(HistoryPage), typeof(SettingsPage),
     ];
 
     public static string? Folder(string[] args)
