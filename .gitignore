@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+artifacts/
+third_party/
+docs/local/
+.claude/settings.local.json
+.claude/.credentials.json
+*.log

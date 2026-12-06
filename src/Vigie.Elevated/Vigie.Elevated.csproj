@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>Vigie.Elevated</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Vigie.Core\Vigie.Core.csproj" />
+    <ProjectReference Include="..\..\src\Vigie.Collectors\Vigie.Collectors.csproj" />
+    <ProjectReference Include="..\..\src\Vigie.Operations\Vigie.Operations.csproj" />
+  </ItemGroup>
+</Project>

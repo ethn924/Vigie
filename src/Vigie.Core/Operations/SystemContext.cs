@@ -1,0 +1,220 @@
+using System.Text;
+using System.Text.Json;
+
+namespace Vigie.Core.Operations;
+
+/// <summary>Everything an operation may touch. Real and simulated implementations share this surface.</summary>
+public interface ISystemContext
+{
+    ExecutionMode Mode { get; }
+
+    bool IsElevated { get; }
+
+    IRegistryStore Registry { get; }
+
+    IPowerPlans Power { get; }
+
+    IVolumeMaintenance Volumes { get; }
+
+    ISystemRepair Repair { get; }
+
+    IRestorePoints RestorePoints { get; }
+
+    IFileCleaner Files { get; }
+
+    IProcessTuning Processes { get; }
+
+    INetworkMaintenance Network { get; }
+}
+
+public enum RegistryRoot
+{
+    CurrentUser,
+    LocalMachine,
+}
+
+public enum RegValueKind
+{
+    String,
+    ExpandString,
+    DWord,
+    QWord,
+    Binary,
+    MultiString,
+}
+
+/// <summary>A registry value with a lossless text form, used in backups and the journal.</summary>
+public sealed record RegValue(RegValueKind Kind, string? Text = null, long? Number = null, byte[]? Bytes = null, string[]? Multi = null)
+{
+    public const string Absent = "<absent>";
+
+    public static RegValue DWord(int value) => new(RegValueKind.DWord, Number: (uint)value);
+
+    public static RegValue DWordU(uint value) => new(RegValueKind.DWord, Number: value);
+
+    public static RegValue Str(string value) => new(RegValueKind.String, Text: value);
+
+    public static RegValue Bin(byte[] value) => new(RegValueKind.Binary, Bytes: value);
+
+    public string Serialize() => Kind switch
+    {
+        RegValueKind.String => "sz:" + Text,
+        RegValueKind.ExpandString => "expand:" + Text,
+        RegValueKind.DWord => "dword:" + Number,
+        RegValueKind.QWord => "qword:" + Number,
+        RegValueKind.Binary => "bin:" + Convert.ToBase64String(Bytes ?? []),
+        RegValueKind.MultiString => "multi:" + Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Multi ?? []))),
+        _ => throw new NotSupportedException(Kind.ToString()),
+    };
+
+    public static string Serialize(RegValue? value) => value?.Serialize() ?? Absent;
+
+    public static RegValue? Parse(string? text)
+    {
+        if (text is null || text == Absent)
+        {
+            return null;
+        }
+
+        var i = text.IndexOf(':');
+        if (i < 0)
+        {
+            throw new FormatException("Invalid registry backup value.");
+        }
+
+        var (prefix, body) = (text[..i], text[(i + 1)..]);
+        return prefix switch
+        {
+            "sz" => new RegValue(RegValueKind.String, Text: body),
+            "expand" => new RegValue(RegValueKind.ExpandString, Text: body),
+            "dword" => new RegValue(RegValueKind.DWord, Number: long.Parse(body)),
+            "qword" => new RegValue(RegValueKind.QWord, Number: long.Parse(body)),
+            "bin" => new RegValue(RegValueKind.Binary, Bytes: Convert.FromBase64String(body)),
+            "multi" => new RegValue(RegValueKind.MultiString, Multi: JsonSerializer.Deserialize<string[]>(Encoding.UTF8.GetString(Convert.FromBase64String(body)))),
+            _ => throw new FormatException($"Unknown registry kind {prefix}."),
+        };
+    }
+
+    public bool SameAs(RegValue? other) => other is not null && Serialize() == other.Serialize();
+}
+
+public interface IRegistryStore
+{
+    RegValue? Get(RegistryRoot root, string key, string name);
+
+    void Set(RegistryRoot root, string key, string name, RegValue value);
+
+    void Delete(RegistryRoot root, string key, string name);
+
+    IReadOnlyList<string> ValueNames(RegistryRoot root, string key);
+}
+
+public sealed record PowerPlan(Guid Id, string Name, bool IsActive, bool IsBuiltIn);
+
+public interface IPowerPlans
+{
+    IReadOnlyList<PowerPlan> List();
+
+    Guid GetActive();
+
+    void SetActive(Guid id);
+}
+
+public enum VolumeOptimization
+{
+    Analyze,
+    ReTrim,
+    Defrag,
+}
+
+public enum DriveMedia
+{
+    Unknown,
+    Hdd,
+    Ssd,
+}
+
+public interface IVolumeMaintenance
+{
+    DriveMedia MediaOf(char driveLetter);
+
+    Task<StepResult> OptimizeAsync(char driveLetter, VolumeOptimization mode, IProgress<string>? progress, CancellationToken ct);
+}
+
+public enum RepairTool
+{
+    SfcVerifyOnly,
+    SfcScanNow,
+    DismCheckHealth,
+    DismScanHealth,
+    DismRestoreHealth,
+    ChkdskScan,
+}
+
+public sealed record ToolRunResult(int ExitCode, string Summary, string Output, bool Simulated);
+
+public interface ISystemRepair
+{
+    Task<ToolRunResult> RunAsync(RepairTool tool, char? drive, IProgress<string>? progress, CancellationToken ct);
+}
+
+public sealed record RestorePointInfo(uint SequenceNumber, string Description, DateTimeOffset CreatedAt);
+
+public interface IRestorePoints
+{
+    bool IsProtectionEnabled();
+
+    IReadOnlyList<RestorePointInfo> List();
+
+    Task<StepResult> CreateAsync(string description, CancellationToken ct);
+}
+
+public enum CleanupTarget
+{
+    UserTemp,
+    WindowsTemp,
+    WindowsUpdateDownloads,
+    CrashDumps,
+    ThumbnailCache,
+}
+
+public sealed record CleanupCandidate(string Path, long Bytes, DateTimeOffset LastWrite);
+
+public sealed record CleanupReport(int Deleted, long BytesFreed, int Skipped, IReadOnlyList<string> Errors);
+
+public interface IFileCleaner
+{
+    /// <summary>The single folder a target is allowed to delete from. Nothing outside it is ever touched.</summary>
+    string RootOf(CleanupTarget target);
+
+    IReadOnlyList<CleanupCandidate> Scan(CleanupTarget target, TimeSpan minimumAge);
+
+    CleanupReport Delete(CleanupTarget target, IReadOnlyList<CleanupCandidate> candidates);
+}
+
+public enum ProcessPriority
+{
+    Idle,
+    BelowNormal,
+    Normal,
+    AboveNormal,
+    High,
+}
+
+public interface IProcessTuning
+{
+    ProcessPriority? GetPriority(int pid);
+
+    void SetPriority(int pid, ProcessPriority priority);
+
+    long? GetAffinity(int pid);
+
+    void SetAffinity(int pid, long mask);
+
+    string? NameOf(int pid);
+}
+
+public interface INetworkMaintenance
+{
+    Task<StepResult> FlushDnsAsync(CancellationToken ct);
+}
