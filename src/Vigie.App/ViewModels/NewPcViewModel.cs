@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -202,7 +202,20 @@ public partial class NewPcViewModel : ObservableObject
                     }
                 }
 
-                return (ProfileService.Compare(profile, _app.System, SoftwareInventory.Startup(), inventory), error);
+                IReadOnlyList<AppxPackage>? store = null;
+                if (profile.PreinstalledKept is not null && _app.System.Appx.IsAvailable)
+                {
+                    try
+                    {
+                        store = await _app.System.Appx.ListAsync(CancellationToken.None);
+                    }
+                    catch (Exception e) when (e is InvalidOperationException or JsonException)
+                    {
+                        error = (error is null ? string.Empty : error + " ") + "Applications du Store illisibles : " + e.Message;
+                    }
+                }
+
+                return (ProfileService.Compare(profile, _app.System, SoftwareInventory.Startup(), inventory, store), error);
             });
 
             Profile = profile;

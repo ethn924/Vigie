@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 
 namespace Vigie.Core.Operations;
 
@@ -22,6 +22,7 @@ public sealed class SimulatedSystemContext : ISystemContext
         Network = new SimNetwork(Record);
         Tasks = new SimTasks(real.Tasks, Record);
         Packages = new SimPackages(real.Packages, Record);
+        Appx = new SimAppx(real.Appx, Record);
         IsElevated = true;
     }
 
@@ -52,6 +53,8 @@ public sealed class SimulatedSystemContext : ISystemContext
 
     /// <summary>Nothing was written to Windows, so there is nothing for it to re-read.</summary>
     public IDesktopSettings Desktop => NoDesktopRefresh.Instance;
+
+    public IAppxPackages Appx { get; }
 
     public IReadOnlyList<string> Changes
     {
@@ -277,6 +280,40 @@ public sealed class SimulatedSystemContext : ISystemContext
             }
         }
     }
+    private sealed class SimAppx(IAppxPackages real, Action<string> record) : IAppxPackages
+    {
+        private readonly ConcurrentDictionary<string, AppxPackage> _removed = new(StringComparer.OrdinalIgnoreCase);
+
+        public bool IsAvailable => real.IsAvailable;
+
+        public async Task<IReadOnlyList<AppxPackage>> ListAsync(CancellationToken ct) =>
+            [.. (await real.ListAsync(ct).ConfigureAwait(false)).Where(p => !_removed.ContainsKey(p.FullName))];
+
+        public async Task<ToolRunResult> RemoveAsync(string fullName, CancellationToken ct)
+        {
+            if ((await real.ListAsync(ct).ConfigureAwait(false)).FirstOrDefault(p => p.FullName.Equals(fullName, StringComparison.OrdinalIgnoreCase)) is { } p)
+            {
+                _removed[p.FullName] = p;
+            }
+
+            record($"Remove-AppxPackage {fullName}");
+            return new ToolRunResult(0, $"[Simulation] {fullName} serait retirée.", string.Empty, true);
+        }
+
+        public Task<ToolRunResult> RegisterAsync(string manifestPath, CancellationToken ct)
+        {
+            var back = _removed.Values.FirstOrDefault(p => p.InstallLocation is { } l && manifestPath.StartsWith(l, StringComparison.OrdinalIgnoreCase));
+            if (back is null)
+            {
+                return Task.FromResult(new ToolRunResult(1, "[Simulation] aucun paquet retiré à cet emplacement.", string.Empty, true));
+            }
+
+            _removed.TryRemove(back.FullName, out _);
+            record($"Add-AppxPackage -Register {manifestPath}");
+            return Task.FromResult(new ToolRunResult(0, $"[Simulation] {back.Name} serait réinstallée.", string.Empty, true));
+        }
+    }
+
     private sealed class SimPackages(IPackageManager real, Action<string> record) : IPackageManager
     {
         private readonly ConcurrentDictionary<string, bool> _installed = new(StringComparer.OrdinalIgnoreCase);

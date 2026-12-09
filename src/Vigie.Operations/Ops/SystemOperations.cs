@@ -976,6 +976,104 @@ public sealed class HibernationOperation(ISystemContext context) : IOperation
     }
 }
 
+/// <summary>
+/// Removes, for the current user, one preinstalled Store application from <see cref="PreinstalledApps"/>. Undo
+/// registers it back from the files Windows keeps for applications it ships; when they are gone, the Store is the way.
+/// </summary>
+public sealed class PreinstalledRemoveOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "apps.removePreinstalled";
+
+    public string Id => OpId;
+
+    public string Title => "Retrait d'une application préinstallée";
+
+    public Reversibility Reversibility => Reversibility.PartiallyReversible;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    /// <summary>Removal for the current user only: no administrator rights, other accounts keep the application.</summary>
+    public bool RequiresElevation(OperationRequest request) => false;
+
+    /// <param name="name">Package name as Windows lists it (Get-AppxPackage Name).</param>
+    public static OperationRequest Request(string name) => OperationRequest.Of(OpId, ("name", name));
+
+    public ValidationResult Validate(OperationRequest r) =>
+        PreinstalledApps.Find(r.Get("name")) is null ? ValidationResult.Fail("Application hors de la liste des applications préinstallées retirables.") : ValidationResult.Ok;
+
+    private async Task<AppxPackage?> FindAsync(string name, CancellationToken ct) =>
+        (await context.Appx.ListAsync(ct).ConfigureAwait(false)).FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    public async Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        var app = PreinstalledApps.Find(r.Get("name"))!;
+        if (!context.Appx.IsAvailable)
+        {
+            return new Inspection(false, ["Windows PowerShell est absent : liste des applications du Store illisible."], "inconnu", $"{app.Label} retirée", []);
+        }
+
+        var found = await FindAsync(r.Get("name")!, ct).ConfigureAwait(false);
+        return new Inspection(true, ["Liste des applications du Store lue"], found is null ? $"{app.Label} absente" : $"{app.Label} installée", $"{app.Label} retirée",
+            [app.Why, "Retirée pour votre compte seulement ; les autres comptes du PC la gardent.",
+             "Défaire la réinstalle depuis ses fichiers si Windows les a gardés (applications livrées avec Windows) ; sinon, depuis le Microsoft Store."],
+            found is null);
+    }
+
+    public async Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct)
+    {
+        var found = await FindAsync(r.Get("name")!, ct).ConfigureAwait(false);
+        return new OperationBackup(Id, new Dictionary<string, string?>
+        {
+            ["name"] = r.Get("name"),
+            ["fullName"] = found?.FullName,
+            ["familyName"] = found?.FamilyName,
+            ["manifest"] = found?.InstallLocation is { Length: > 0 } l ? System.IO.Path.Combine(l, "AppxManifest.xml") : null,
+        });
+    }
+
+    public async Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
+    {
+        var found = await FindAsync(r.Get("name")!, ct).ConfigureAwait(false);
+        if (found is null)
+        {
+            return StepResult.Ok("Déjà absente.");
+        }
+
+        var result = await context.Appx.RemoveAsync(found.FullName, ct).ConfigureAwait(false);
+        return result.ExitCode == 0 ? StepResult.Ok($"{PreinstalledApps.Find(found.Name)!.Label} retirée.") : StepResult.Fail("Retrait refusé : " + result.Summary);
+    }
+
+    public async Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct) =>
+        await FindAsync(r.Get("name")!, ct).ConfigureAwait(false) is null
+            ? StepResult.Ok("Application absente de la liste du Store après retrait.")
+            : StepResult.Fail("L'application est toujours installée.");
+
+    public async Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct)
+    {
+        var name = backup.Get("name");
+        if (PreinstalledApps.Find(name) is null)
+        {
+            return StepResult.Fail("Sauvegarde illisible.");
+        }
+
+        if (backup.Get("fullName") is null)
+        {
+            return StepResult.Ok("L'application n'était pas installée : rien à remettre.");
+        }
+
+        var store = backup.Get("familyName") is { Length: > 0 } pfn ? $" Microsoft Store : ms-windows-store://pdp/?PFN={pfn}" : string.Empty;
+        if (backup.Get("manifest") is not { } manifest)
+        {
+            return StepResult.Fail("Emplacement de l'application inconnu : réinstallez-la depuis le Microsoft Store." + store);
+        }
+
+        var result = await context.Appx.RegisterAsync(manifest, ct).ConfigureAwait(false);
+        return result.ExitCode == 0 && await FindAsync(name!, ct).ConfigureAwait(false) is not null
+            ? StepResult.Ok("Application réinstallée depuis ses fichiers.")
+            : StepResult.Fail(result.Summary + store);
+    }
+}
+
 public static class Catalog
 {
     /// <summary>The complete whitelist. Nothing else can run, in the app or in the elevated helper.</summary>
@@ -999,5 +1097,6 @@ public static class Catalog
         .Register(VigieAutostartOperation.OpId, c => new VigieAutostartOperation(c))
         .Register(AppUninstallOperation.OpId, c => new AppUninstallOperation(c))
         .Register(AppUpgradeOperation.OpId, c => new AppUpgradeOperation(c))
-        .Register(HibernationOperation.OpId, c => new HibernationOperation(c));
+        .Register(HibernationOperation.OpId, c => new HibernationOperation(c))
+        .Register(PreinstalledRemoveOperation.OpId, c => new PreinstalledRemoveOperation(c));
 }

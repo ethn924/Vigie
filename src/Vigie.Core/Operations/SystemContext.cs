@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
 
 namespace Vigie.Core.Operations;
@@ -33,6 +33,9 @@ public interface ISystemContext
 
     /// <summary>Tells Windows a desktop setting changed in the registry, so it shows without signing out.</summary>
     IDesktopSettings Desktop => NoDesktopRefresh.Instance;
+
+    /// <summary>Microsoft Store packages of the current user. Contexts that do not offer it report them as unavailable.</summary>
+    IAppxPackages Appx => UnavailableAppx.Instance;
 }
 
 public enum RegistryRoot
@@ -282,6 +285,35 @@ public interface IPackageManager
 
 /// <summary>One available update: installed version (may start with « &lt; » when only a bound is known) and the newer one.</summary>
 public sealed record PackageUpdate(string Id, string Name, string Installed, string Available);
+
+/// <summary>An installed Microsoft Store (MSIX/AppX) package of the current user.</summary>
+public sealed record AppxPackage(string Name, string FamilyName, string FullName, string? InstallLocation);
+
+/// <summary>The current user's Store packages: list them, remove one, register one back from its files on disk.</summary>
+public interface IAppxPackages
+{
+    bool IsAvailable { get; }
+
+    Task<IReadOnlyList<AppxPackage>> ListAsync(CancellationToken ct);
+
+    Task<ToolRunResult> RemoveAsync(string fullName, CancellationToken ct);
+
+    /// <summary>Registers a package back for the current user from its AppxManifest.xml (files kept by Windows).</summary>
+    Task<ToolRunResult> RegisterAsync(string manifestPath, CancellationToken ct);
+}
+
+public sealed class UnavailableAppx : IAppxPackages
+{
+    public static UnavailableAppx Instance { get; } = new();
+
+    public bool IsAvailable => false;
+
+    public Task<IReadOnlyList<AppxPackage>> ListAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AppxPackage>>([]);
+
+    public Task<ToolRunResult> RemoveAsync(string fullName, CancellationToken ct) => throw new InvalidOperationException("Applications du Store indisponibles.");
+
+    public Task<ToolRunResult> RegisterAsync(string manifestPath, CancellationToken ct) => throw new InvalidOperationException("Applications du Store indisponibles.");
+}
 
 public sealed class UnavailablePackages : IPackageManager
 {

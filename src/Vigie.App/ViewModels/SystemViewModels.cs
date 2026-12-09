@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -145,6 +145,27 @@ public partial class StartupItem(StartupEntry entry) : ObservableObject
     private bool _enabled = entry.Enabled;
 }
 
+/// <summary>One preinstalled extra found on this account, with the reason Vigie gives for removing it.</summary>
+public partial class PreinstalledRow(PreinstalledApp app, AppxPackage package) : ObservableObject
+{
+    public PreinstalledApp App { get; } = app;
+
+    public AppxPackage Package { get; } = package;
+
+    public string Label => App.Label;
+
+    public string Why => App.Why;
+
+    [ObservableProperty]
+    private bool _isSelected;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResult))]
+    private string? _result;
+
+    public bool HasResult => Result is not null;
+}
+
 public partial class StartupViewModel : ObservableObject
 {
     private readonly AppServices _app = AppServices.Current;
@@ -163,6 +184,15 @@ public partial class StartupViewModel : ObservableObject
     public ObservableCollection<InstalledApp> Suites { get; } = [];
 
     public ObservableCollection<ServiceInfo> Services { get; } = [];
+
+    public ObservableCollection<PreinstalledRow> Preinstalled { get; } = [];
+
+    [ObservableProperty]
+    private string _preinstalledState = "Recherche des applications préinstallées…";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemovePreinstalledCommand))]
+    private bool _removing;
 
     [ObservableProperty]
     private string _appFilter = string.Empty;
@@ -208,7 +238,78 @@ public partial class StartupViewModel : ObservableObject
 
         AppsSummary = $"{_apps.Count} applications installées · {Services.Count} services tiers en cours d'exécution";
         FilterApps();
+        await LoadPreinstalledAsync();
         await MatchWingetAsync();
+    }
+
+    /// <summary>Store applications of this user that are on Vigie's list of removable extras.</summary>
+    private async Task LoadPreinstalledAsync()
+    {
+        Preinstalled.Clear();
+        if (!_app.System.Appx.IsAvailable)
+        {
+            PreinstalledState = "Windows PowerShell est absent : applications du Store illisibles.";
+            return;
+        }
+
+        try
+        {
+            var packages = await Task.Run(() => _app.System.Appx.ListAsync(CancellationToken.None));
+            foreach (var p in packages.Where(p => PreinstalledApps.Find(p.Name) is not null).OrderBy(p => PreinstalledApps.Find(p.Name)!.Label))
+            {
+                Preinstalled.Add(new PreinstalledRow(PreinstalledApps.Find(p.Name)!, p));
+            }
+
+            PreinstalledState = Preinstalled.Count == 0
+                ? "Aucune application superflue de la liste de Vigie sur ce compte : rien à retirer."
+                : $"{Preinstalled.Count} application(s) ajoutée(s) par Windows. Cochez celles dont vous ne vous servez pas. Source : liste des applications du Store de votre compte.";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Text.Json.JsonException)
+        {
+            PreinstalledState = "Applications du Store illisibles : " + ex.Message;
+        }
+    }
+
+    private bool CanRemove => !Removing;
+
+    [RelayCommand(CanExecute = nameof(CanRemove))]
+    private async Task RemovePreinstalledAsync()
+    {
+        var chosen = Preinstalled.Where(r => r.IsSelected && r.Result is null).ToList();
+        if (chosen.Count == 0)
+        {
+            PreinstalledState = "Aucune application cochée.";
+            return;
+        }
+
+        var simulate = _app.Settings.SimulationByDefault;
+        var text = (simulate ? "Simulation : rien ne sera retiré.\n\n" : string.Empty) +
+            $"{chosen.Count} application(s) vont être retirées pour votre compte : " + string.Join(", ", chosen.Select(c => c.Label)) + ".\n\n" +
+            "• Les autres comptes du PC les gardent.\n" +
+            "• Chacune peut être défaite depuis l'Historique (réinstallation depuis ses fichiers, ou le Microsoft Store).";
+        if (!await Dialogs.ConfirmAsync("Retirer les applications préinstallées", new System.Windows.Controls.TextBlock { Text = text, TextWrapping = System.Windows.TextWrapping.Wrap, MaxWidth = 520 }, simulate ? "Simuler" : "Retirer"))
+        {
+            return;
+        }
+
+        Removing = true;
+        int done = 0, failed = 0;
+        try
+        {
+            foreach (var row in chosen)
+            {
+                row.Result = "En cours…";
+                var outcome = await _app.Actions.RunAsync($"Retrait : {row.Label}", [PreinstalledRemoveOperation.Request(row.Package.Name)], simulate, null, CancellationToken.None);
+                row.Result = outcome.Success ? (simulate ? "Simulée" : "Retirée") : outcome.Summary;
+                _ = outcome.Success ? done++ : failed++;
+            }
+
+            PreinstalledState = $"{done} application(s) {(simulate ? "simulée(s)" : "retirée(s)")}, {failed} en échec.";
+        }
+        finally
+        {
+            Removing = false;
+        }
     }
 
     /// <summary>Which listed applications winget knows (same name), so they can be uninstalled from here.</summary>

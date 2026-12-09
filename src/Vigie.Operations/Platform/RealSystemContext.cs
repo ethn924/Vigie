@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
@@ -38,6 +38,8 @@ public sealed class RealSystemContext : ISystemContext
     public IPackageManager Packages { get; } = new RealPackages();
 
     public IDesktopSettings Desktop { get; } = new RealDesktop();
+
+    public IAppxPackages Appx { get; } = new RealAppx();
 }
 
 /// <summary>Task Scheduler through its COM API. Only the Enabled flag is ever written.</summary>
@@ -668,6 +670,77 @@ internal sealed class RealPackages : IPackageManager
     {
         var (code, output) = await Run(["install", "--id", id, "--exact", "--version", version, "--source", "winget", "--silent", "--force", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"], progress, ct).ConfigureAwait(false);
         return new ToolRunResult(code, LastLine(output), output, false);
+    }
+
+    private static string LastLine(string output) =>
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault(l => l.Any(char.IsLetter)) ?? "aucun message";
+}
+
+/// <summary>
+/// The current user's Store packages through Windows PowerShell's Appx module, with three fixed commands. The only
+/// values inserted are a package full name and a manifest path, both checked against strict patterns first.
+/// </summary>
+internal sealed partial class RealAppx : IAppxPackages
+{
+    private static string Exe => System.IO.Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+
+    public bool IsAvailable => File.Exists(Exe);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z0-9.\-]+_[0-9.]+_[A-Za-z0-9]+_[A-Za-z0-9.~\-]*_[a-z0-9]{13}$")]
+    public static partial System.Text.RegularExpressions.Regex FullNamePattern();
+
+    private static Task<(int ExitCode, string Output)> Run(string command, CancellationToken ct) =>
+        SystemTool.RunFileAsync(Exe, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + command], Encoding.UTF8, null, ct);
+
+    public async Task<IReadOnlyList<AppxPackage>> ListAsync(CancellationToken ct)
+    {
+        var (code, output) = await Run("Get-AppxPackage | Where-Object { -not $_.IsFramework } | Select-Object Name,PackageFamilyName,PackageFullName,InstallLocation | ConvertTo-Json -Compress", ct).ConfigureAwait(false);
+        if (code != 0)
+        {
+            throw new InvalidOperationException("Liste des applications du Store illisible.");
+        }
+
+        var json = output.Trim();
+        if (json.Length == 0)
+        {
+            return [];
+        }
+
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var items = doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array ? [.. doc.RootElement.EnumerateArray()] : new List<System.Text.Json.JsonElement> { doc.RootElement };
+        string? S(System.Text.Json.JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.String ? v.GetString() : null;
+        return [.. items.Where(e => S(e, "Name") is not null && S(e, "PackageFullName") is not null)
+            .Select(e => new AppxPackage(S(e, "Name")!, S(e, "PackageFamilyName") ?? string.Empty, S(e, "PackageFullName")!, S(e, "InstallLocation")))];
+    }
+
+    public async Task<ToolRunResult> RemoveAsync(string fullName, CancellationToken ct)
+    {
+        if (!FullNamePattern().IsMatch(fullName))
+        {
+            return new ToolRunResult(1, "Nom de paquet refusé.", string.Empty, false);
+        }
+
+        var (code, output) = await Run($"Remove-AppxPackage -Package '{fullName}'", ct).ConfigureAwait(false);
+        return new ToolRunResult(code, code == 0 ? "Retirée." : LastLine(output), output, false);
+    }
+
+    public async Task<ToolRunResult> RegisterAsync(string manifestPath, CancellationToken ct)
+    {
+        var apps = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps") + System.IO.Path.DirectorySeparatorChar;
+        var full = System.IO.Path.GetFullPath(manifestPath);
+        if (!full.StartsWith(apps, StringComparison.OrdinalIgnoreCase) || !full.EndsWith(System.IO.Path.DirectorySeparatorChar + "AppxManifest.xml", StringComparison.OrdinalIgnoreCase)
+            || full.Contains('\'') || full.Contains('"') || full.Contains('`') || full.Contains('$'))
+        {
+            return new ToolRunResult(1, "Emplacement de paquet refusé.", string.Empty, false);
+        }
+
+        if (!File.Exists(full))
+        {
+            return new ToolRunResult(1, "Les fichiers de l'application ne sont plus sur le disque : réinstallez-la depuis le Microsoft Store.", string.Empty, false);
+        }
+
+        var (code, output) = await Run($"Add-AppxPackage -DisableDevelopmentMode -Register -Path '{full}'", ct).ConfigureAwait(false);
+        return new ToolRunResult(code, code == 0 ? "Réinstallée." : LastLine(output), output, false);
     }
 
     private static string LastLine(string output) =>

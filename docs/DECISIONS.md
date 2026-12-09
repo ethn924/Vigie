@@ -86,3 +86,16 @@ Objectif du mainteneur : retrouver ses réglages sur un PC neuf avec Vigie seule
   ligne Windows gérées. Chaque application est une transaction à part, pour qu'un échec n'en défasse pas d'autres.
   Défaire réinstalle la version exacte d'avant ; une version seulement bornée (« < 14.1 ») n'est jamais devinée.
 - Hibernation : proposée avec ses vrais effets (démarrage rapide et veille hybride coupés, déconseillé sur portable).
+
+## 2026-12-09 — v1.6.0 : applications préinstallées
+
+- Liste blanche fermée (`PreinstalledApps`) : seulement des extras (actualités, astuces, jeux ajoutés, Cortana, Skype,
+  Widgets…). Jamais le Store, le programme d'installation, Photos, Calculatrice, Bloc-notes, Terminal, Paint, Capture
+  d'écran, l'application et la surcouche Xbox (les jeux en ont besoin), les codecs, les langues, ni une application
+  de pilote. Spotify, WhatsApp ou Netflix ne sont pas listés : souvent installés exprès.
+- Retrait pour le compte courant (`Remove-AppxPackage`), sans droits administrateur. Trois commandes PowerShell
+  figées ; seuls un nom complet de paquet (motif strict) et un chemin de manifeste sous `WindowsApps` y entrent.
+- Défaire : `Add-AppxPackage -Register` depuis les fichiers que Windows garde pour les applications qu'il livre ;
+  s'ils ont disparu, le message donne le lien Microsoft Store de l'application.
+- Nouveau PC : le profil garde la liste des extras encore présents ; sur le nouveau PC, les autres sont proposés au
+  retrait avec la mention « absente de votre ancien PC ». Un ancien profil sans cette liste ne propose rien.

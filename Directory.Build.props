@@ -6,7 +6,7 @@
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <WarningsAsErrors>nullable</WarningsAsErrors>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <Company>Vigie</Company>
     <Product>Vigie</Product>
     <Copyright>Vigie contributors, MIT License</Copyright>

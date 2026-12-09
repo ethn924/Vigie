@@ -49,6 +49,8 @@ il se désinstalle à part.
   « d'optimisation » qui se contredisent.
 - **Espace disque** : fichier d'hibernation récupérable sur un PC fixe (souvent plus de 10 Go), remplissage de chaque disque, poids de chaque dossier, plus gros fichiers, ouverture dans
   l'Explorateur. Lecture seule : Vigie mesure, vous décidez quoi supprimer.
+- **Applications préinstallées** : retrait, pour votre compte, des extras ajoutés par Windows (actualités, astuces,
+  jeux, Cortana, Widgets…) sur une liste fermée ; réversible. « Nouveau PC » refait sur le nouveau PC les retraits de l'ancien.
 - **Mises à jour** : toutes les applications à jour depuis un seul endroit (winget), une par une ou en un clic,
   chacune réversible vers sa version d'avant ; les pilotes restent à part.
 - **Jeu** : Mode Jeu, planification GPU matérielle, enregistrement en arrière-plan, préférence GPU par jeu.

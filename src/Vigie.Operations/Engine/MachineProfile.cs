@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -58,6 +58,12 @@ public sealed class MachineProfile
 
     /// <summary>Installed programs winget cannot install: to reinstall by hand.</summary>
     public List<string> AppsNotInCatalog { get; set; } = [];
+
+    /// <summary>
+    /// Preinstalled extras from Vigie's list still on this PC (null when they could not be read). On the new PC, the
+    /// extras missing from this list are offered for removal.
+    /// </summary>
+    public List<string>? PreinstalledKept { get; set; }
 
     /// <summary>Vigie's own settings, applied by the app itself.</summary>
     public JsonObject? VigieSettings { get; set; }
@@ -136,6 +142,20 @@ public static partial class ProfileService
         p.GpuPreferences = [.. GpuPreferences(ctx).Select(g => new ProfileGpuPreference(Tokenize(g.Executable), g.Preference))];
         p.StartupDisabled = [.. startup.Where(e => !e.Enabled).Select(e => e.ApprovalName).Distinct(StringComparer.OrdinalIgnoreCase)];
 
+        if (ctx.Appx.IsAvailable)
+        {
+            progress?.Report("Lecture des applications préinstallées…");
+            try
+            {
+                var store = await ctx.Appx.ListAsync(ct).ConfigureAwait(false);
+                p.PreinstalledKept = [.. store.Where(x => PreinstalledApps.Find(x.Name) is not null).Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase)];
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or JsonException)
+            {
+                p.PreinstalledKept = null;
+            }
+        }
+
         if (ctx.Packages.IsAvailable)
         {
             progress?.Report("Liste des applications avec winget (environ 30 secondes)…");
@@ -169,7 +189,8 @@ public static partial class ProfileService
     }
 
     /// <param name="installedHere">What winget sees on this PC; null when winget is missing.</param>
-    public static IReadOnlyList<ProfileItem> Compare(MachineProfile p, ISystemContext ctx, IReadOnlyList<StartupEntry> startup, PackageInventory? installedHere)
+    /// <param name="storeAppsHere">Store applications of this PC, to offer removing the extras the old PC no longer had.</param>
+    public static IReadOnlyList<ProfileItem> Compare(MachineProfile p, ISystemContext ctx, IReadOnlyList<StartupEntry> startup, PackageInventory? installedHere, IReadOnlyList<AppxPackage>? storeAppsHere = null)
     {
         var items = new List<ProfileItem>();
         foreach (var saved in p.Preferences)
@@ -218,6 +239,17 @@ public static partial class ProfileService
             else
             {
                 items.Add(new ProfileItem("Applications", label, "Absente", "Installée", ProfileItemStatus.ToApply, null, AppInstallOperation.Request(app.Id, app.Name), true));
+            }
+        }
+
+        if (p.PreinstalledKept is { } kept && storeAppsHere is not null)
+        {
+            foreach (var app in storeAppsHere.Where(x => PreinstalledApps.Find(x.Name) is not null).DistinctBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                var def = PreinstalledApps.Find(app.Name)!;
+                items.Add(kept.Contains(app.Name, StringComparer.OrdinalIgnoreCase)
+                    ? new ProfileItem("Applications préinstallées", def.Label, "Installée", "Installée", ProfileItemStatus.Same, "Gardée sur l'ancien PC.", null)
+                    : new ProfileItem("Applications préinstallées", def.Label, "Installée", "Retirée", ProfileItemStatus.ToApply, "Absente de votre ancien PC. " + def.Why, PreinstalledRemoveOperation.Request(app.Name)));
             }
         }
 

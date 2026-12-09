@@ -1,6 +1,6 @@
 # État du projet
 
-Mis à jour : 2026-12-09 (v1.5.0).
+Mis à jour : 2026-12-09 (v1.6.0).
 
 ## Fait et testé
 
@@ -61,10 +61,13 @@ Mis à jour : 2026-12-09 (v1.5.0).
   (`apps.upgrade` : tout ou une par une, chacune indépendante, défaire réinstalle la version d'avant ; pilotes à part) ;
   fichier d'hibernation récupérable depuis Espace disque (`power.setHibernation`, administrateur, réversible) ; durée
   d'allumage et redémarrage en attente sur le tableau de bord ; mises à jour comptées dans le bilan hebdomadaire.
+- v1.6.0 : applications préinstallées superflues (liste blanche de 33 entrées, `apps.removePreinstalled`, pour le
+  compte courant, défaire réinstalle depuis les fichiers gardés par Windows, sinon lien Microsoft Store) dans
+  Démarrage et applications ; le profil « Nouveau PC » note celles gardées et propose de retirer les autres.
 
 ## En cours
 
-- Rien : v1.5.0 en publication.
+- Rien : v1.6.0 en publication.
 
 ## À vérifier (installation réelle, demande l'UAC)
 
@@ -73,6 +76,7 @@ Mis à jour : 2026-12-09 (v1.5.0).
 - Désinstallation : service supprimé, fichiers retirés, question sur les données.
 - Bouton « Installer la mise à jour » de l'app.
 - Mise à jour réelle d'une application par winget, et retour à la version d'avant (testés en simulation seulement).
+- Retrait réel d'une application préinstallée et sa réinstallation depuis ses fichiers (testés en simulation seulement).
 - Hibernation réellement coupée puis réactivée (testée en simulation seulement).
 - Notification réellement affichée par Windows (lancement réduit vérifié sans écran : processus actif, aucune erreur).
 - « Nouveau PC » sur un second PC réel : installation réelle d'applications par winget (testée en simulation seulement).
