@@ -48,3 +48,16 @@ Objectif du mainteneur : retrouver ses réglages sur un PC neuf avec Vigie seule
 - Exclus volontairement : Wi-Fi (`netsh wlan export key=clear` écrirait les mots de passe en clair), applications par
   défaut (protégées par Windows), fond d'écran (chemin personnel), fichiers (OneDrive, sauvegarde Windows) : la page
   renvoie vers les bons écrans de Windows.
+
+## 2026-12-09 — Alertes en zone de notification
+
+- Icône par `System.Windows.Forms.NotifyIcon` (fourni par .NET, aucune dépendance de plus) ; ses espaces de noms ne
+  sont pas importés globalement pour éviter les conflits avec WPF.
+- Les alertes viennent de l'app, pas du service : le service tourne en session 0 et ne peut rien afficher ; il reste
+  en lecture seule et fournit les mesures (températures, SMART).
+- Une alerte exige une mesure réelle ; température et mémoire doivent durer plusieurs mesures ; chaque problème est
+  annoncé une fois par délai (1 h, 12 h pour l'espace disque, 24 h pour la santé des disques).
+- Fermer la fenêtre garde Vigie dans la zone de notification (réglable, expliqué à la première fois).
+- Lancement avec Windows : opération en liste blanche `vigie.setAutostart` (entrée Run de l'utilisateur, seul
+  Vigie.exe suivi de `--tray`), journalisée et défaisable ; désactivée par défaut, Vigie déconseillant lui-même les
+  programmes au démarrage inutiles.

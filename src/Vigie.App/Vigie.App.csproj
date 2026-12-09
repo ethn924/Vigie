@@ -3,13 +3,20 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Only for the notification area icon (NotifyIcon); its namespaces are not imported everywhere. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Vigie</AssemblyName>
     <RootNamespace>Vigie.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\vigie.ico</ApplicationIcon>
-    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- WFO0003: DPI awareness is declared in app.manifest, as WPF requires; the WinForms advice does not apply. -->
+    <NoWarn>$(NoWarn);WPF0001;WFO0003</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="WPF-UI" />
     <PackageReference Include="CommunityToolkit.Mvvm" />

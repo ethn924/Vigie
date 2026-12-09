@@ -736,5 +736,6 @@ public static class Catalog
         .Register(ProcessStopOperation.OpId, c => new ProcessStopOperation(c))
         .Register(ScheduledTaskOperation.OpId, c => new ScheduledTaskOperation(c))
         .Register(WindowsPreferenceOperation.OpId, c => new WindowsPreferenceOperation(c))
-        .Register(AppInstallOperation.OpId, c => new AppInstallOperation(c));
+        .Register(AppInstallOperation.OpId, c => new AppInstallOperation(c))
+        .Register(VigieAutostartOperation.OpId, c => new VigieAutostartOperation(c));
 }

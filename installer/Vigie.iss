@@ -33,6 +33,8 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=admin
+; The only per-user item is the removal of Vigie's own start entry at uninstall.
+UsedUserAreasWarning=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
@@ -77,6 +79,10 @@ Filename: "{sys}\sc.exe"; Parameters: "description VigieService ""Vigie : lectur
 Filename: "{sys}\sc.exe"; Parameters: "failure VigieService reset= 86400 actions= restart/60000/restart/60000//"; Flags: runhidden waituntilterminated
 Filename: "{sys}\sc.exe"; Parameters: "start VigieService"; Flags: runhidden waituntilterminated
 Filename: "{app}\Vigie.exe"; Description: "{cm:LaunchProgram,Vigie}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+
+[Registry]
+; Vigie's own "start with Windows" entry is set from its Settings (per user), never here: only removed with Vigie.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Vigie"; Flags: uninsdeletevalue dontcreatekey
 
 [UninstallRun]
 Filename: "{sys}\sc.exe"; Parameters: "stop VigieService"; Flags: runhidden waituntilterminated; RunOnceId: "StopService"

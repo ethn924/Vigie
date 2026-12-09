@@ -55,6 +55,10 @@ il se désinstalle à part.
 - **Sécurité** : état de l'antivirus, du pare-feu, de Secure Boot, du TPM, de BitLocker, de Windows Update.
 - **Benchmarks avant/après** : processeur, mémoire, stockage (Microsoft DiskSpd), images par seconde (Intel PresentMon),
   avec marge d'erreur ; Vigie ne parle d'amélioration que si l'écart dépasse le bruit de mesure.
+- **Alertes en arrière-plan** : icône dans la zone de notification ; toutes les 30 secondes, Vigie vérifie les
+  températures (processeur, carte graphique, disques), la mémoire, l'espace libre et la santé des disques, et prévient
+  une fois par problème, avec la mesure et sa source. Seuils réglables. Lancement avec Windows en option (réduit,
+  sans analyse). Aucune alerte sans mesure réelle.
 - **Historique** : chaque changement est journalisé et peut être défait. Export HTML, JSON et CSV, données sensibles masquées.
 
 ## Ce que Vigie refuse de faire

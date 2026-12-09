@@ -656,8 +656,109 @@ public partial class SettingsViewModel : ObservableObject
         _analyzeOnStart = _s.AnalyzeOnStart;
         _checkForUpdates = _s.CheckForUpdates;
         _refreshMs = _s.RefreshMs;
+        _keepInTray = _s.KeepInTray;
+        _alertsEnabled = _s.AlertsEnabled;
+        _alertCpuTempC = _s.AlertCpuTempC;
+        _alertGpuTempC = _s.AlertGpuTempC;
+        _alertMemoryPercent = _s.AlertMemoryPercent;
+        _alertDiskFreePercent = _s.AlertDiskFreePercent;
+        _startWithWindows = _app.System.Registry.Get(RegistryRoot.CurrentUser, VigieAutostartOperation.RunKey, VigieAutostartOperation.ValueName) is not null;
         RefreshService();
     }
+
+    public IReadOnlyList<KeyValuePair<int, string>> CpuTempLimits { get; } = [new(80, "80 °C"), new(85, "85 °C"), new(90, "90 °C (recommandé)"), new(95, "95 °C")];
+
+    public IReadOnlyList<KeyValuePair<int, string>> GpuTempLimits { get; } = [new(75, "75 °C"), new(80, "80 °C"), new(85, "85 °C (recommandé)"), new(90, "90 °C")];
+
+    public IReadOnlyList<KeyValuePair<int, string>> MemoryLimits { get; } = [new(85, "85 %"), new(90, "90 %"), new(95, "95 % (recommandé)")];
+
+    public IReadOnlyList<KeyValuePair<int, string>> DiskFreeLimits { get; } = [new(5, "5 %"), new(10, "10 % (recommandé)"), new(15, "15 %"), new(20, "20 %")];
+
+    /// <summary>Alerts shown since Vigie started, latest first.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<Vigie.Operations.Engine.Alert> RecentAlerts { get; } = App.Alerts?.Recent ?? [];
+
+    public bool TrayAvailable => App.Tray is not null;
+
+    [ObservableProperty]
+    private bool _keepInTray;
+
+    [ObservableProperty]
+    private bool _alertsEnabled;
+
+    [ObservableProperty]
+    private int _alertCpuTempC;
+
+    [ObservableProperty]
+    private int _alertGpuTempC;
+
+    [ObservableProperty]
+    private int _alertMemoryPercent;
+
+    [ObservableProperty]
+    private int _alertDiskFreePercent;
+
+    [ObservableProperty]
+    private bool _startWithWindows;
+
+    private bool _changingStartup;
+
+    partial void OnKeepInTrayChanged(bool value)
+    {
+        _s.KeepInTray = value;
+        Save();
+    }
+
+    partial void OnAlertsEnabledChanged(bool value)
+    {
+        _s.AlertsEnabled = value;
+        Save();
+    }
+
+    partial void OnAlertCpuTempCChanged(int value)
+    {
+        _s.AlertCpuTempC = value;
+        Save();
+    }
+
+    partial void OnAlertGpuTempCChanged(int value)
+    {
+        _s.AlertGpuTempC = value;
+        Save();
+    }
+
+    partial void OnAlertMemoryPercentChanged(int value)
+    {
+        _s.AlertMemoryPercent = value;
+        Save();
+    }
+
+    partial void OnAlertDiskFreePercentChanged(int value)
+    {
+        _s.AlertDiskFreePercent = value;
+        Save();
+    }
+
+    /// <summary>A whitelisted, journaled change (undoable from History), like any other change Vigie makes to Windows.</summary>
+    async partial void OnStartWithWindowsChanged(bool value)
+    {
+        if (_changingStartup || Environment.ProcessPath is not { } exe)
+        {
+            return;
+        }
+
+        var outcome = await _app.Actions.RunAsync("Lancement de Vigie avec Windows", [VigieAutostartOperation.Request(value, exe)], false, null, CancellationToken.None);
+        if (!outcome.Success)
+        {
+            _changingStartup = true;
+            StartWithWindows = !value;
+            _changingStartup = false;
+            await Dialogs.InfoAsync("Lancement avec Windows", outcome.Summary);
+        }
+    }
+
+    [RelayCommand]
+    private void TestAlert() =>
+        App.Tray?.Notify("Test de Vigie", "Les alertes de Vigie s'affichent ainsi. Si rien n'apparaît, vérifiez les notifications de Windows (mode Ne pas déranger).", null, warning: false);
 
     public IReadOnlyList<KeyValuePair<string, string>> Languages { get; } =
         [new("fr-FR", "Français"), new("en-US", "English (menus and common terms; pages remain in French)")];
@@ -832,7 +933,7 @@ public partial class SettingsViewModel : ObservableObject
             var path = await UpdateService.DownloadVerifiedAsync(u, Path.Combine(_app.Paths.Data, "updates"), CancellationToken.None);
             UpdateState = "Empreinte SHA-256 conforme. Lancement de l'installateur…";
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-            Application.Current.Shutdown();
+            App.ExitApp();
         }
         catch (Exception ex)
         {

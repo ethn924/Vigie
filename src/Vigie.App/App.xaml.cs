@@ -18,6 +18,19 @@ public partial class App : Application
     private Mutex? _mutex;
     private EventWaitHandle? _show;
 
+    public static TrayService? Tray { get; private set; }
+
+    public static AlertService? Alerts { get; private set; }
+
+    /// <summary>True once the user chose to quit (or Windows is closing the session): the window really closes.</summary>
+    public static bool Exiting { get; private set; }
+
+    public static void ExitApp()
+    {
+        Exiting = true;
+        Current.Shutdown();
+    }
+
     /// <summary>
     /// Hand cursor on everything that acts on click, set once as the default of the base classes so it also reaches
     /// buttons inside control templates (navigation items, card and expander headers, toggles, check boxes, lists to
@@ -105,6 +118,7 @@ public partial class App : Application
         }) { IsBackground = true, Name = "Vigie show request" }.Start();
 
         DispatcherUnhandledException += OnUnhandled;
+        SessionEnding += (_, _) => Exiting = true;
         AppDomain.CurrentDomain.UnhandledException += (_, a) => Log("Erreur fatale", a.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, a) =>
         {
@@ -132,9 +146,26 @@ public partial class App : Application
             return;
         }
 #endif
-        window.Show();
+        try
+        {
+            Tray = new TrayService(window.ShowFromTray, ExitApp);
+            Alerts = new AlertService(services, Tray);
+            Alerts.Start();
+        }
+        catch (Exception ex)
+        {
+            // Without the notification area Vigie still works as a normal window.
+            Log("Zone de notification", ex);
+        }
 
-        if (services.Settings.AnalyzeOnStart)
+        // Started with Windows: stay in the notification area, no analysis while the session opens.
+        var startedHidden = Tray is not null && e.Args.Contains(Vigie.Operations.Ops.VigieAutostartOperation.TrayArgument);
+        if (!startedHidden)
+        {
+            window.Show();
+        }
+
+        if (services.Settings.AnalyzeOnStart && !startedHidden)
         {
             _ = services.Analysis.AnalyzeAsync().ContinueWith(t => Log("Analyse au démarrage", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
         }
@@ -144,6 +175,8 @@ public partial class App : Application
     {
         try
         {
+            Alerts?.Dispose();
+            Tray?.Dispose();
             AppServices.Current.Dispose();
         }
         catch (Exception ex)

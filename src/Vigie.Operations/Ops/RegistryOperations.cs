@@ -367,3 +367,42 @@ public sealed class WindowsPreferenceOperation(ISystemContext context) : Registr
         }
     }
 }
+
+/// <summary>
+/// Vigie itself starting with Windows, reduced to the notification area (per-user Run entry). The only command it
+/// writes is the path of Vigie.exe followed by « --tray ».
+/// </summary>
+public sealed class VigieAutostartOperation(ISystemContext context) : RegistryValuesOperation(context)
+{
+    public const string OpId = "vigie.setAutostart";
+    public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    public const string ValueName = "Vigie";
+    public const string TrayArgument = "--tray";
+
+    public override string Id => OpId;
+
+    public override string Title => "Lancement de Vigie avec Windows";
+
+    public static OperationRequest Request(bool enabled, string exe) => OperationRequest.Of(OpId, ("enabled", enabled ? "true" : "false"), ("exe", exe));
+
+    public static string Command(string exe) => $"\"{exe}\" {TrayArgument}";
+
+    public override ValidationResult Validate(OperationRequest r)
+    {
+        var exe = r.Get("exe");
+        if (exe is null || exe.Length > 400 || exe.Contains('"') || !Path.IsPathFullyQualified(exe) || !string.Equals(Path.GetFileName(exe), "Vigie.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return ValidationResult.Fail("Chemin de Vigie invalide.");
+        }
+
+        return ParseBool(r, "enabled") is null ? ValidationResult.Fail("Paramètre enabled invalide.") : ValidationResult.Ok;
+    }
+
+    protected override IReadOnlyList<string> ExtraPreconditions(OperationRequest r) =>
+        ParseBool(r, "enabled") == true && !File.Exists(r.Get("exe")) ? ["Vigie.exe est introuvable à cet emplacement."] : [];
+
+    protected override IReadOnlyList<(RegistryRoot, string, string, RegValue?)> Targets(OperationRequest r) =>
+        [(RegistryRoot.CurrentUser, RunKey, ValueName, ParseBool(r, "enabled") == true ? RegValue.Str(Command(r.Get("exe")!)) : null)];
+
+    protected override string Describe(RegValue? value) => value is null ? "Ne démarre pas avec Windows" : "Démarre avec Windows, réduit dans la zone de notification";
+}

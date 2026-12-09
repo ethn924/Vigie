@@ -56,6 +56,74 @@
                 </StackPanel>
             </Border>
 
+            <TextBlock Margin="0,8,0,8" Style="{StaticResource SectionTitle}" Text="Alertes et zone de notification" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,120,0">
+                            <TextBlock Style="{StaticResource Body}" Text="Alertes de Windows" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="Vigie vérifie toutes les 30 secondes les températures, la mémoire, l'espace libre et la santé des disques, et vous prévient une fois par problème (pas en boucle). Aucune alerte sans mesure réelle." />
+                        </StackPanel>
+                        <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding AlertsEnabled}" />
+                    </Grid>
+                    <Separator />
+                    <Grid Style="{StaticResource Row}">
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource Body}" Text="Processeur trop chaud au-delà de" />
+                        <ComboBox Width="200" HorizontalAlignment="Right" DisplayMemberPath="Value" IsEnabled="{Binding AlertsEnabled}" ItemsSource="{Binding CpuTempLimits}" SelectedValue="{Binding AlertCpuTempC}" SelectedValuePath="Key" />
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource Body}" Text="Carte graphique trop chaude au-delà de" />
+                        <ComboBox Width="200" HorizontalAlignment="Right" DisplayMemberPath="Value" IsEnabled="{Binding AlertsEnabled}" ItemsSource="{Binding GpuTempLimits}" SelectedValue="{Binding AlertGpuTempC}" SelectedValuePath="Key" />
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource Body}" Text="Mémoire presque pleine au-delà de" />
+                        <ComboBox Width="200" HorizontalAlignment="Right" DisplayMemberPath="Value" IsEnabled="{Binding AlertsEnabled}" ItemsSource="{Binding MemoryLimits}" SelectedValue="{Binding AlertMemoryPercent}" SelectedValuePath="Key" />
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource Body}" Text="Disque presque plein sous" />
+                        <ComboBox Width="200" HorizontalAlignment="Right" DisplayMemberPath="Value" IsEnabled="{Binding AlertsEnabled}" ItemsSource="{Binding DiskFreeLimits}" SelectedValue="{Binding AlertDiskFreePercent}" SelectedValuePath="Key" />
+                    </Grid>
+                    <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap" Text="Aussi signalés, sans réglage : erreurs de lecture non corrigées, usure d'un disque à 90 % ou plus, réserve d'un SSD sous 10 %, disque à 70 °C ou plus (mesures du service Vigie)." />
+                    <Separator />
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,120,0">
+                            <TextBlock Style="{StaticResource Body}" Text="Garder Vigie dans la zone de notification à la fermeture" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="La croix cache la fenêtre ; Vigie continue de veiller. Pour quitter : clic droit sur l'icône de Vigie, « Quitter Vigie »." />
+                        </StackPanel>
+                        <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding KeepInTray}" IsEnabled="{Binding TrayAvailable}" />
+                    </Grid>
+                    <Separator />
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,120,0">
+                            <TextBlock Style="{StaticResource Body}" Text="Lancer Vigie avec Windows" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="Vigie démarre réduit dans la zone de notification, sans analyse ni fenêtre, pour surveiller dès l'ouverture de session. Changement noté dans l'Historique." />
+                        </StackPanel>
+                        <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding StartWithWindows}" IsEnabled="{Binding TrayAvailable}" />
+                    </Grid>
+                    <Separator />
+                    <Grid Style="{StaticResource Row}">
+                        <TextBlock VerticalAlignment="Center" Style="{StaticResource Body}" Text="Vérifier que les notifications s'affichent" />
+                        <ui:Button HorizontalAlignment="Right" Appearance="Secondary" Command="{Binding TestAlertCommand}" Content="Envoyer une alerte de test" IsEnabled="{Binding TrayAvailable}" />
+                    </Grid>
+                    <StackPanel Visibility="{Binding RecentAlerts.Count, Converter={StaticResource CountToVisibility}}">
+                        <Separator />
+                        <TextBlock Margin="0,6,0,4" FontWeight="SemiBold" Style="{StaticResource Body}" Text="Alertes depuis le lancement de Vigie" />
+                        <ItemsControl ItemsSource="{Binding RecentAlerts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,4">
+                                        <TextBlock Style="{StaticResource Body}">
+                                            <Run Text="{Binding At, StringFormat='{}{0:HH:mm}', Mode=OneWay}" /> · <Run Text="{Binding Title, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Text}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <TextBlock Margin="0,8,0,8" Style="{StaticResource SectionTitle}" Text="Service et capteurs" />
             <Border Style="{StaticResource Card}">
                 <StackPanel>

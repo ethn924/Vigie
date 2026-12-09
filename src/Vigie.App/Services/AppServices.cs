@@ -37,6 +37,22 @@ public sealed class AppSettings
 
     public int RefreshMs { get; set; } = 1000;
 
+    /// <summary>Closing the window leaves Vigie in the notification area, where it keeps watching.</summary>
+    public bool KeepInTray { get; set; } = true;
+
+    /// <summary>The first close to the notification area is explained once.</summary>
+    public bool TrayHintShown { get; set; }
+
+    public bool AlertsEnabled { get; set; } = true;
+
+    public int AlertCpuTempC { get; set; } = 90;
+
+    public int AlertGpuTempC { get; set; } = 85;
+
+    public int AlertMemoryPercent { get; set; } = 95;
+
+    public int AlertDiskFreePercent { get; set; } = 10;
+
     /// <summary>Suggestions the user chose to hide (recommendation ids); they can be shown again.</summary>
     public List<string> DismissedRecommendations { get; set; } = [];
 

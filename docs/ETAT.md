@@ -1,12 +1,12 @@
 # État du projet
 
-Mis à jour : 2026-12-09 (v1.2.0).
+Mis à jour : 2026-12-09 (v1.3.0).
 
 ## Fait et testé
 
 - Cœur transactions (inspection, sauvegarde, application, vérification, retour arrière, simulation, journal, défaire).
 - Collecteurs matériel et système (inventaire avec source et couverture, journaux, sécurité, démarrage, jeux, réseau).
-- 16 opérations en liste blanche, élévation ponctuelle par `Vigie.Elevated` (UAC par transaction).
+- 17 opérations en liste blanche, élévation ponctuelle par `Vigie.Elevated` (UAC par transaction).
 - Moteur de recommandation, scores de santé, parcours « Optimiser » en 9 étapes.
 - App WPF : 16 pages, mises à jour vérifiées par SHA-256, export masqué.
 - Service Windows en lecture seule (LibreHardwareMonitor, SMART, démarrages).
@@ -49,10 +49,14 @@ Mis à jour : 2026-12-09 (v1.2.0).
   - Processus : recherche par nom, éditeur ou PID ; le changement de priorité vérifie que le numéro désigne toujours
     le même programme, au moment d'appliquer comme au moment de défaire ; masque d'affinité borné aux cœurs présents ;
   - Nettoyage : la vérification relit le dossier au lieu d'annoncer un succès sans contrôle.
+- v1.3.0 : icône dans la zone de notification (ouvrir, quitter, état au survol) ; alertes toutes les 30 secondes
+  (températures, mémoire, espace libre, santé des disques), une fois par problème, seuils dans Paramètres, alerte de
+  test, liste des alertes de la session ; la croix garde Vigie en veille ; lancement avec Windows en option
+  (`vigie.setAutostart`, réduit, sans analyse) ; un clic sur une alerte ouvre la page concernée.
 
 ## En cours
 
-- Rien : v1.2.0 en publication.
+- Rien : v1.3.0 en publication.
 
 ## À vérifier (installation réelle, demande l'UAC)
 
@@ -60,6 +64,7 @@ Mis à jour : 2026-12-09 (v1.2.0).
 - Fonctionnement hors ligne (pas de mise à jour, DiskSpd indisponible proprement, winget absent proprement).
 - Désinstallation : service supprimé, fichiers retirés, question sur les données.
 - Bouton « Installer la mise à jour » de l'app.
+- Notification réellement affichée par Windows (lancement réduit vérifié sans écran : processus actif, aucune erreur).
 - « Nouveau PC » sur un second PC réel : installation réelle d'applications par winget (testée en simulation seulement).
 
 ## Limites connues
