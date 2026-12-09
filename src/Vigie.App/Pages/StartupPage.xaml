@@ -66,6 +66,10 @@
                 <TextBlock Style="{StaticResource SectionTitle}" Text="Applications installées" />
                 <ui:TextBox Width="260" HorizontalAlignment="Right" PlaceholderText="Rechercher" Text="{Binding AppFilter, UpdateSourceTrigger=PropertyChanged}" />
             </Grid>
+            <Grid Margin="0,0,0,8">
+                <TextBlock Margin="0,0,220,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding UninstallState}" />
+                <ui:Button HorizontalAlignment="Right" Appearance="Secondary" Command="{Binding OpenAppsSettingsCommand}" Content="Applications de Windows" />
+            </Grid>
             <DataGrid MaxHeight="480" AutoGenerateColumns="False" CanUserAddRows="False" GridLinesVisibility="None" HeadersVisibility="Column" IsReadOnly="True" ItemsSource="{Binding Apps}">
                 <DataGrid.Columns>
                     <DataGridTextColumn Width="*" Binding="{Binding Name}" Header="Nom" />
@@ -73,6 +77,14 @@
                     <DataGridTextColumn Width="220" Binding="{Binding Publisher}" Header="Éditeur" />
                     <DataGridTextColumn Width="110" Binding="{Binding InstalledOn, StringFormat='d', ConverterCulture=fr-FR}" Header="Installé le" />
                     <DataGridTextColumn Width="100" Binding="{Binding SizeBytes, Converter={x:Static vm:Formatters.Bytes}}" Header="Taille" />
+                    <DataGridTemplateColumn Width="130" Header="">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ui:Button Padding="10,3" Appearance="Secondary" Command="{Binding DataContext.UninstallCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}"
+                                    Content="Désinstaller" Visibility="{Binding CanUninstall, Converter={StaticResource BoolToVisibility}}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
         </StackPanel>

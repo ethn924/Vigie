@@ -9,3 +9,6 @@ docs/local/
 .claude/settings.local.json
 .claude/.credentials.json
 *.log
+
+# Profils exportés par l'application (données de la machine)
+*.vigie.json

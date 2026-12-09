@@ -21,17 +21,17 @@ public partial class DashboardViewModel : ObservableObject
         Refresh();
     }
 
-    public LiveTile Cpu { get; } = new("Processeur", 100);
+    public LiveTile Cpu { get; } = new("Processeur", 100) { Icon = "DeveloperBoard24" };
 
-    public LiveTile Gpu { get; } = new("Carte graphique", 100);
+    public LiveTile Gpu { get; } = new("Carte graphique", 100) { Icon = "Video24" };
 
-    public LiveTile Memory { get; } = new("Mémoire", 100);
+    public LiveTile Memory { get; } = new("Mémoire", 100) { Icon = "DataUsage24" };
 
-    public LiveTile Disk { get; } = new("Disque", 100);
+    public LiveTile Disk { get; } = new("Disque", 100) { Icon = "HardDrive20" };
 
-    public LiveTile Network { get; } = new("Réseau");
+    public LiveTile Network { get; } = new("Réseau") { Icon = "Globe24" };
 
-    public LiveTile Temperature { get; } = new("Températures", 100);
+    public LiveTile Temperature { get; } = new("Températures", 100) { Icon = "Temperature24" };
 
     public ObservableCollection<HealthScore> Scores { get; } = [];
 
@@ -114,7 +114,7 @@ public partial class DashboardViewModel : ObservableObject
         Cpu.Value = N("cpu.load") is { } c ? $"{c:0} %" : "—";
         Cpu.Detail = string.Join(" · ", new[]
         {
-            N("cpu.clock.effective") is { } f ? $"Fréquence effective {f / 1000:0.00} GHz" : null, N("cpu.temp") is { } ct ? $"{ct:0} °C" : null,
+            N("cpu.clock.effective") is { } f ? $"Fréquence effective {f / 1000:0.00} GHz" : null, N("cpu.temp") is { } ct ? $"{ct:0} °C" : null, N("cpu.perfLimit") is { } pl && pl < 95 ? $"bridé à {pl:0} %" : null,
             N("cpu.power") is { } cp ? $"{cp:0} W" : null,
         }.Where(x => x is not null));
         Cpu.Show(_app.Monitor.History("cpu.load"), "%");

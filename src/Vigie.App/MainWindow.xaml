@@ -10,10 +10,21 @@
     Height="860"
     MinWidth="980"
     MinHeight="620"
+    Background="{StaticResource AppBackgroundBrush}"
     ExtendsContentIntoTitleBar="True"
-    WindowBackdropType="Mica"
+    FontFamily="{StaticResource TextFont}"
+    WindowBackdropType="None"
     WindowCornerPreference="Round"
     WindowStartupLocation="CenterScreen">
+    <ui:FluentWindow.Resources>
+        <!-- Section names of the menu line up with the item labels, quieter than the items. -->
+        <Style TargetType="{x:Type ui:NavigationViewItemHeader}">
+            <Setter Property="Margin" Value="14,18,0,4" />
+            <Setter Property="Opacity" Value="0.62" />
+            <Setter Property="TextElement.FontSize" Value="12" />
+            <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+        </Style>
+    </ui:FluentWindow.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -28,6 +39,8 @@
 
         <ui:NavigationView
             x:Name="Nav"
+            Transition="FadeInWithSlide"
+            TransitionDuration="220"
             Grid.Row="1"
             IsBackButtonVisible="Collapsed"
             IsPaneToggleVisible="True"

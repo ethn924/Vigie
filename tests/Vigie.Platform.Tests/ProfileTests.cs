@@ -100,6 +100,19 @@ public sealed class ProfileFormatTests
     public void App_install_refuses_malformed_identifiers(string id) =>
         Assert.False(new AppInstallOperation(new SimulatedSystemContext(new RealSystemContext())).Validate(AppInstallOperation.Request(id, "x")).IsValid);
 
+    [Theory]
+    [InlineData("Microsoft.VCRedist.2015+.x64")]
+    [InlineData("Microsoft.DotNet.DesktopRuntime.8")]
+    [InlineData("Microsoft.EdgeWebView2Runtime")]
+    [InlineData("Parsec.ParsecVDD")]
+    [InlineData("bad id")]
+    public void App_uninstall_refuses_shared_components_drivers_and_bad_ids(string id) =>
+        Assert.False(new AppUninstallOperation(new SimulatedSystemContext(new RealSystemContext())).Validate(AppUninstallOperation.Request(id, id)).IsValid);
+
+    [Fact]
+    public void App_uninstall_accepts_an_ordinary_application() =>
+        Assert.True(new AppUninstallOperation(new SimulatedSystemContext(new RealSystemContext())).Validate(AppUninstallOperation.Request("Valve.Steam", "Steam")).IsValid);
+
     [Fact]
     public void Windows_preference_accepts_only_whitelisted_values()
     {
@@ -207,5 +220,30 @@ public sealed class ProfileMachineTests
         var undo = await runner.UndoAsync(journal.ReadAll().Single(e => e.Phase == JournalPhase.Committed), sim, CancellationToken.None);
         Assert.True(undo.Success, undo.Message);
         Assert.False(await sim.Packages.IsInstalledAsync(id, CancellationToken.None));
+    }
+}
+
+/// <summary>Uninstalling against this real Windows, in simulation only: nothing is removed.</summary>
+[Trait("Category", "Machine")]
+public sealed class UninstallMachineTests
+{
+    [Fact]
+    public async Task Simulated_uninstall_then_undo_leaves_the_application_installed()
+    {
+        var real = new RealSystemContext();
+        Assert.True(real.Packages.IsAvailable, "winget absent de ce PC");
+        var installed = (await real.Packages.InventoryAsync(CancellationToken.None)).Packages.First(p => !AppUninstallOperation.IsProtected(p.Id, p.Name));
+        var sim = new SimulatedSystemContext(real);
+        var journal = new InMemoryJournal();
+        var runner = new TransactionRunner(Catalog.Create(), journal);
+
+        var result = await runner.RunAsync(new TransactionPlan(Guid.NewGuid(), "test", [AppUninstallOperation.Request(installed.Id, installed.Name)]), sim, null, CancellationToken.None);
+
+        Assert.Equal(TransactionStatus.Committed, result.Status);
+        Assert.False(await sim.Packages.IsInstalledAsync(installed.Id, CancellationToken.None));
+        Assert.True(await real.Packages.IsInstalledAsync(installed.Id, CancellationToken.None));
+        var undo = await runner.UndoAsync(journal.ReadAll().Single(e => e.Phase == JournalPhase.Committed), sim, CancellationToken.None);
+        Assert.True(undo.Success, undo.Message);
+        Assert.True(await sim.Packages.IsInstalledAsync(installed.Id, CancellationToken.None));
     }
 }

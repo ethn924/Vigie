@@ -134,6 +134,7 @@ public sealed class AlertService : IDisposable
                 }
             }
 
+            await WeeklyAsync(now, live);
             foreach (var alert in _evaluator.Evaluate(now, live, Drives(), _disks, Thresholds))
             {
                 _tray.Notify(alert.Title, alert.Text, alert.Target);
@@ -151,6 +152,42 @@ public sealed class AlertService : IDisposable
         finally
         {
             _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Weekly check-up: seven days after the last one, when the processor is quiet, a full analysis runs in the
+    /// background and its result is announced (nothing is changed). Nothing to report, nothing shown.
+    /// </summary>
+    private async Task WeeklyAsync(DateTimeOffset now, MonitorSnapshot? live)
+    {
+        var s = _app.Settings;
+        if (!s.WeeklyAnalysis)
+        {
+            return;
+        }
+
+        if (s.LastWeeklyAnalysis is null)
+        {
+            s.LastWeeklyAnalysis = now;
+            _app.SaveSettings();
+            return;
+        }
+
+        if (now - s.LastWeeklyAnalysis < TimeSpan.FromDays(7) || _app.Analysis.IsRunning || live?.Value("cpu.load") is >= 30)
+        {
+            return;
+        }
+
+        s.LastWeeklyAnalysis = now;
+        _app.SaveSettings();
+        var result = await _app.Analysis.AnalyzeAsync();
+        var hidden = s.DismissedRecommendations.ToHashSet(StringComparer.Ordinal);
+        var safe = result.Recommendations.Count(r => r.Class == RecommendationClass.Safe && r.Actionable && !hidden.Contains(r.Id));
+        var review = result.Recommendations.Count(r => r.Class is RecommendationClass.Moderate or RecommendationClass.Advanced && !hidden.Contains(r.Id));
+        if (safe + review > 0)
+        {
+            _tray.Notify("Bilan de la semaine", $"{safe} correction(s) sûre(s) prête(s), {review} suggestion(s) à examiner. Cliquez pour ouvrir Optimiser : rien n'est changé sans votre accord.", AlertTarget.Optimize, warning: false);
         }
     }
 

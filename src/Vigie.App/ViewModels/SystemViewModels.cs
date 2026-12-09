@@ -148,7 +148,7 @@ public partial class StartupItem(StartupEntry entry) : ObservableObject
 public partial class StartupViewModel : ObservableObject
 {
     private readonly AppServices _app = AppServices.Current;
-    private List<InstalledApp> _apps = [];
+    private List<AppRow> _apps = [];
     private bool _reverting;
 
     public StartupViewModel()
@@ -158,7 +158,7 @@ public partial class StartupViewModel : ObservableObject
 
     public ObservableCollection<StartupItem> Startup { get; } = [];
 
-    public ObservableCollection<InstalledApp> Apps { get; } = [];
+    public ObservableCollection<AppRow> Apps { get; } = [];
 
     public ObservableCollection<InstalledApp> Suites { get; } = [];
 
@@ -169,6 +169,9 @@ public partial class StartupViewModel : ObservableObject
 
     [ObservableProperty]
     private string _appsSummary = string.Empty;
+
+    [ObservableProperty]
+    private string _uninstallState = "Recherche des applications que winget sait désinstaller…";
 
     partial void OnAppFilterChanged(string value) => FilterApps();
 
@@ -190,7 +193,7 @@ public partial class StartupViewModel : ObservableObject
             Startup.Add(item);
         }
 
-        _apps = [.. apps.OrderBy(a => a.Name)];
+        _apps = [.. apps.OrderBy(a => a.Name).Select(a => new AppRow(a))];
         Suites.Clear();
         foreach (var s in SoftwareInventory.OptimizerSuites(apps))
         {
@@ -205,7 +208,53 @@ public partial class StartupViewModel : ObservableObject
 
         AppsSummary = $"{_apps.Count} applications installées · {Services.Count} services tiers en cours d'exécution";
         FilterApps();
+        await MatchWingetAsync();
     }
+
+    /// <summary>Which listed applications winget knows (same name), so they can be uninstalled from here.</summary>
+    private async Task MatchWingetAsync()
+    {
+        if (!_app.System.Packages.IsAvailable)
+        {
+            UninstallState = "winget est absent : désinstallez depuis Paramètres de Windows › Applications.";
+            return;
+        }
+
+        try
+        {
+            var inventory = await Task.Run(() => _app.System.Packages.InventoryAsync(CancellationToken.None));
+            var byName = inventory.Packages.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Id, StringComparer.OrdinalIgnoreCase);
+            foreach (var row in _apps)
+            {
+                row.WingetId = byName.TryGetValue(row.Name, out var id) && !AppUninstallOperation.IsProtected(id, row.Name) ? id : null;
+            }
+
+            var count = _apps.Count(a => a.WingetId is not null);
+            UninstallState = $"{count} application(s) se désinstallent d'ici (reconnues par winget). Les autres : Paramètres de Windows › Applications.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            UninstallState = "Désinstallation depuis Vigie indisponible : " + ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task UninstallAsync(AppRow? row)
+    {
+        if (row?.WingetId is not { } id)
+        {
+            return;
+        }
+
+        var outcome = await Dialogs.RunWithConfirmationAsync($"Désinstaller « {row.Name} »", [AppUninstallOperation.Request(id, row.Name)], _app.Settings.SimulationByDefault);
+        if (outcome is { Success: true } && !outcome.Transactions.Any(t => t.Simulated))
+        {
+            LoadAsync();
+        }
+    }
+
+    [RelayCommand]
+    private static void OpenAppsSettings() => Dialogs.Open("ms-settings:appsfeatures");
 
     private async Task ToggleAsync(StartupItem item)
     {
@@ -324,4 +373,26 @@ public partial class GamingViewModel : ObservableObject
         return RunAsync($"Préférence GPU de {g.Name}",
             OperationRequest.Of(GpuPreferenceOperation.OpId, ("exe", g.Game.Executable!), ("preference", g.Preference.ToString(CultureInfo.InvariantCulture))));
     }
+}
+
+/// <summary>An installed application, and its winget identifier when winget can uninstall it.</summary>
+public partial class AppRow(InstalledApp app) : ObservableObject
+{
+    public InstalledApp App { get; } = app;
+
+    public string Name => App.Name;
+
+    public string? Version => App.Version;
+
+    public string? Publisher => App.Publisher;
+
+    public DateTimeOffset? InstalledOn => App.InstalledOn;
+
+    public long? SizeBytes => App.SizeBytes;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUninstall))]
+    private string? _wingetId;
+
+    public bool CanUninstall => WingetId is not null;
 }

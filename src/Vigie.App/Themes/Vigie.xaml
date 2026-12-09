@@ -2,20 +2,57 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="clr-namespace:Vigie.App.Converters"
-    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
-    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
-    <!-- Status colours: one meaning each, used everywhere (scores, coverage, findings). -->
-    <SolidColorBrush x:Key="GoodBrush" Color="#2BB673" />
-    <SolidColorBrush x:Key="WarnBrush" Color="#F2B33D" />
-    <SolidColorBrush x:Key="BadBrush" Color="#EF5350" />
-    <SolidColorBrush x:Key="InfoBrush" Color="#4FA3F7" />
-    <SolidColorBrush x:Key="MutedBrush" Color="#8A8F98" />
+    <!--
+        Vigie design system.
+        Ink: a deep blue-black with a faint teal glow, the colour of a night watch. Brand: teal (#14B8A6) leaning to blue.
+        Surfaces are layers of white at low opacity, so they read the same on every part of the background.
+        Status colours: one meaning each, used everywhere (scores, coverage, findings, badges).
+    -->
+    <SolidColorBrush x:Key="GoodBrush" Color="#2BC48A" />
+    <SolidColorBrush x:Key="WarnBrush" Color="#F5B841" />
+    <SolidColorBrush x:Key="BadBrush" Color="#F25C5C" />
+    <SolidColorBrush x:Key="InfoBrush" Color="#4FA8FF" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#7D8590" />
     <SolidColorBrush x:Key="VigieAccentBrush" Color="#14B8A6" />
     <LinearGradientBrush x:Key="VigieGradientBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Offset="0" Color="#14B8A6" />
         <GradientStop Offset="1" Color="#2563EB" />
     </LinearGradientBrush>
+
+    <!-- Window background: ink with a teal glow from the top left and a blue one at the bottom right. -->
+    <DrawingBrush x:Key="AppBackgroundBrush" Stretch="Fill">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Geometry="M0,0 L1,0 L1,1 L0,1 Z">
+                    <GeometryDrawing.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Offset="0" Color="#0C1417" />
+                            <GradientStop Offset="0.55" Color="#0A0D12" />
+                            <GradientStop Offset="1" Color="#0C0F1A" />
+                        </LinearGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M0,0 L1,0 L1,1 L0,1 Z">
+                    <GeometryDrawing.Brush>
+                        <RadialGradientBrush Center="0.08,0.02" GradientOrigin="0.08,0.02" RadiusX="0.55" RadiusY="0.6">
+                            <GradientStop Offset="0" Color="#2614B8A6" />
+                            <GradientStop Offset="1" Color="#0014B8A6" />
+                        </RadialGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+                <GeometryDrawing Geometry="M0,0 L1,0 L1,1 L0,1 Z">
+                    <GeometryDrawing.Brush>
+                        <RadialGradientBrush Center="0.95,1" GradientOrigin="0.95,1" RadiusX="0.5" RadiusY="0.55">
+                            <GradientStop Offset="0" Color="#1A2563EB" />
+                            <GradientStop Offset="1" Color="#002563EB" />
+                        </RadialGradientBrush>
+                    </GeometryDrawing.Brush>
+                </GeometryDrawing>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
 
     <c:BoolToVisibilityConverter x:Key="BoolToVisibility" />
     <c:BoolToVisibilityConverter x:Key="InverseBoolToVisibility" Invert="True" />
@@ -29,72 +66,116 @@
     <c:CountToVisibilityConverter x:Key="CountToVisibility" />
     <c:CountToVisibilityConverter x:Key="ZeroToVisibility" Invert="True" />
 
-    <!-- A surface for a group of related content. -->
+    <!-- Type: Segoe UI Variable (Windows 11), Display cut for titles and figures, Text cut for reading. -->
+    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="TextFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+
+    <!-- Surfaces: a faint top light on a dark layer, a hairline border that warms to teal under the mouse. -->
+    <LinearGradientBrush x:Key="CardBackgroundBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#16FFFFFF" />
+        <GradientStop Offset="1" Color="#0CFFFFFF" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#1CFFFFFF" />
+    <SolidColorBrush x:Key="CardBorderHoverBrush" Color="#5514B8A6" />
+
     <Style x:Key="Card" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="12" />
-        <Setter Property="Padding" Value="18" />
-        <Setter Property="Margin" Value="0,0,0,12" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Padding" Value="20" />
+        <Setter Property="Margin" Value="0,0,0,14" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource CardBorderHoverBrush}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
-    <!-- The one surface a page leads with (health, main action): a light teal-to-blue wash. -->
+
+    <!-- The one surface a page leads with (health, main action): teal into blue, with a soft glow. -->
     <LinearGradientBrush x:Key="HeroBackgroundBrush" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Offset="0" Color="#3314B8A6" />
-        <GradientStop Offset="1" Color="#1F2563EB" />
+        <GradientStop Offset="0" Color="#4214B8A6" />
+        <GradientStop Offset="0.55" Color="#222563EB" />
+        <GradientStop Offset="1" Color="#14FFFFFF" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="HeroBorderBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#9914B8A6" />
+        <GradientStop Offset="1" Color="#332563EB" />
     </LinearGradientBrush>
     <Style x:Key="HeroCard" BasedOn="{StaticResource Card}" TargetType="Border">
         <Setter Property="Background" Value="{StaticResource HeroBackgroundBrush}" />
-        <Setter Property="BorderBrush" Value="#6614B8A6" />
-        <Setter Property="Padding" Value="24" />
+        <Setter Property="BorderBrush" Value="{StaticResource HeroBorderBrush}" />
+        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="Padding" Value="26" />
+        <Setter Property="Margin" Value="0,0,0,18" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource HeroBorderBrush}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
+    <!-- Titles: white fading into a pale teal, so every page carries the brand without a logo. -->
+    <LinearGradientBrush x:Key="TitleBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="#FFFFFFFF" />
+        <GradientStop Offset="1" Color="#FFA7F3E7" />
+    </LinearGradientBrush>
+
     <Style x:Key="PageTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+        <Setter Property="FontSize" Value="32" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        <Setter Property="Margin" Value="0,0,0,4" />
+        <Setter Property="Foreground" Value="{StaticResource TitleBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Margin" Value="0,4,0,4" />
     </Style>
 
     <Style x:Key="PageSubtitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="LineHeight" Value="21" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
-        <Setter Property="Margin" Value="0,0,0,16" />
+        <Setter Property="Margin" Value="0,0,0,20" />
     </Style>
 
     <Style x:Key="SectionTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+        <Setter Property="FontSize" Value="18" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        <Setter Property="Margin" Value="0,0,0,8" />
+        <Setter Property="Margin" Value="0,2,0,10" />
     </Style>
 
     <Style x:Key="Caption" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
     <Style x:Key="Body" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
     <Style x:Key="BigNumber" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="30" />
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+        <Setter Property="FontSize" Value="34" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
     </Style>
 
-    <!-- Small coloured tag (class of a recommendation, coverage state...). -->
+    <!-- Small coloured tag (class of a recommendation, coverage state, comparison status...). -->
     <Style x:Key="Pill" TargetType="Border">
-        <Setter Property="CornerRadius" Value="10" />
-        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="CornerRadius" Value="11" />
+        <Setter Property="Padding" Value="10,3" />
         <Setter Property="Margin" Value="0,0,6,0" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+        <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+        <Setter Property="Background" Value="#1FFFFFFF" />
     </Style>
 
     <!-- Pages keep a readable line length on wide or maximized windows; the column is centered. -->
@@ -102,6 +183,6 @@
     <Style x:Key="PageScroll" TargetType="ScrollViewer">
         <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
-        <Setter Property="Padding" Value="24,16,24,24" />
+        <Setter Property="Padding" Value="28,20,28,28" />
     </Style>
 </ResourceDictionary>

@@ -61,3 +61,16 @@ Objectif du mainteneur : retrouver ses réglages sur un PC neuf avec Vigie seule
 - Lancement avec Windows : opération en liste blanche `vigie.setAutostart` (entrée Run de l'utilisateur, seul
   Vigie.exe suivi de `--tray`), journalisée et défaisable ; désactivée par défaut, Vigie déconseillant lui-même les
   programmes au démarrage inutiles.
+
+## 2026-12-09 — Refonte visuelle et v1.4.0
+
+- Identité propre au lieu du Mica (teinté par le fond d'écran) : encre bleu nuit avec une lueur sarcelle, surfaces en
+  couches de blanc translucide, bordure qui vire au sarcelle au survol, titres en Segoe UI Variable Display avec un
+  dégradé blanc vers sarcelle, transitions de page en fondu glissé. Tout passe par les styles partagés : chaque page
+  change sans être réécrite.
+- Courbes : l'axe du temps reste honnête (la dernière minute, valeur récente à droite) ; quadrillage, dégradé et point
+  sur la dernière mesure.
+- Désinstallation (`apps.uninstall`) seulement pour les applications que winget reconnaît, jamais les composants
+  partagés (runtimes Visual C++, .NET, WebView2, Edge…) ni les pilotes ; défaire réinstalle depuis winget.
+- Bridage : compteur Windows « % Performance Limit » ; signalé seulement sous charge (au repos, une limite est le plan
+  d'alimentation qui économise).

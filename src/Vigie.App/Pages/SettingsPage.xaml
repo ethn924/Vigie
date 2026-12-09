@@ -87,6 +87,14 @@
                     <Separator />
                     <Grid Style="{StaticResource Row}">
                         <StackPanel Margin="0,0,120,0">
+                            <TextBlock Style="{StaticResource Body}" Text="Bilan automatique chaque semaine" />
+                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="Une fois par semaine, quand le PC est calme, Vigie l'analyse et vous dit ce qu'il a trouvé. Il ne change rien : vous décidez dans Optimiser." />
+                        </StackPanel>
+                        <ui:ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding WeeklyAnalysis}" IsEnabled="{Binding TrayAvailable}" />
+                    </Grid>
+                    <Separator />
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,120,0">
                             <TextBlock Style="{StaticResource Body}" Text="Garder Vigie dans la zone de notification à la fermeture" />
                             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Text="La croix cache la fenêtre ; Vigie continue de veiller. Pour quitter : clic droit sur l'icône de Vigie, « Quitter Vigie »." />
                         </StackPanel>

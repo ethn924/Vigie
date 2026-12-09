@@ -45,7 +45,8 @@ il se désinstalle à part.
 - **Processus** : ce qui tourne, avec recherche, trié par processeur ou mémoire, rafraîchi en continu ; priorité, et arrêt d'un processus
   choisi par vous après confirmation (fermeture normale d'abord). Les processus vitaux de Windows et Vigie sont refusés.
 - **Démarrage et applications** : programmes au démarrage (désactivables, réactivables), services tiers, applications
-  installées, suites « d'optimisation » qui se contredisent.
+  installées avec désinstallation par winget (composants partagés et pilotes refusés ; défaire = réinstaller), suites
+  « d'optimisation » qui se contredisent.
 - **Espace disque** : remplissage de chaque disque, poids de chaque dossier, plus gros fichiers, ouverture dans
   l'Explorateur. Lecture seule : Vigie mesure, vous décidez quoi supprimer.
 - **Jeu** : Mode Jeu, planification GPU matérielle, enregistrement en arrière-plan, préférence GPU par jeu.
@@ -58,7 +59,9 @@ il se désinstalle à part.
 - **Alertes en arrière-plan** : icône dans la zone de notification ; toutes les 30 secondes, Vigie vérifie les
   températures (processeur, carte graphique, disques), la mémoire, l'espace libre et la santé des disques, et prévient
   une fois par problème, avec la mesure et sa source. Seuils réglables. Lancement avec Windows en option (réduit,
-  sans analyse). Aucune alerte sans mesure réelle.
+  sans analyse). Aucune alerte sans mesure réelle. Processeur bridé sous charge (compteur Windows « limite de
+  performance ») signalé. Bilan automatique chaque semaine, quand le PC est calme : Vigie dit ce qu'il a trouvé, sans
+  rien changer.
 - **Historique** : chaque changement est journalisé et peut être défait. Export HTML, JSON et CSV, données sensibles masquées.
 
 ## Ce que Vigie refuse de faire

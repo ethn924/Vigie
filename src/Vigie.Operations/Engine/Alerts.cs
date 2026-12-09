@@ -5,7 +5,7 @@ using Vigie.Core.Operations;
 
 namespace Vigie.Operations.Engine;
 
-public sealed record AlertThresholds(double CpuTempC = 90, double GpuTempC = 85, double MemoryPercent = 95, double DiskFreePercent = 10, double DiskTempC = 70);
+public sealed record AlertThresholds(double CpuTempC = 90, double GpuTempC = 85, double MemoryPercent = 95, double DiskFreePercent = 10, double DiskTempC = 70, double CpuPerfLimitPercent = 85);
 
 /// <summary>Where the alert leads when clicked.</summary>
 public enum AlertTarget
@@ -13,6 +13,7 @@ public enum AlertTarget
     Dashboard,
     Storage,
     Maintenance,
+    Optimize,
 }
 
 /// <param name="Key">Same key, same problem: it is announced again only after its cooldown.</param>
@@ -46,6 +47,11 @@ public sealed class AlertEvaluator(int sustainedReadings = 2)
                 (v, src) => $"Processeur à {v:0} °C depuis plusieurs mesures (seuil {t.CpuTempC:0} °C). Vérifiez la ventilation et la poussière. Source : {src}.");
             Sustained(alerts, now, live.Find("gpu0.temp"), t.GpuTempC, "temp.gpu", "Carte graphique très chaude",
                 (v, src) => $"Carte graphique à {v:0} °C depuis plusieurs mesures (seuil {t.GpuTempC:0} °C). Source : {src}.");
+            // Held back under real load only: a limit while idle is the power plan saving energy, not a problem.
+            var busy = live.Value("cpu.load") is >= 50;
+            var limit = live.Find("cpu.perfLimit");
+            Sustained(alerts, now, busy && limit?.Value is { } l ? limit with { Value = 100 - l } : null, 100 - t.CpuPerfLimitPercent, "cpu.throttle", "Processeur bridé",
+                (v, src) => $"Sous forte charge, le processeur est limité à {100 - v:0} % de sa performance nominale depuis plusieurs mesures : chaleur, budget d'énergie ou plan d'alimentation. Source : {src}.", 2);
             Sustained(alerts, now, live.Find("mem.load"), t.MemoryPercent, "mem.load", "Mémoire presque pleine",
                 (v, src) => $"Mémoire utilisée à {v:0} % (seuil {t.MemoryPercent:0} %). La page Processus montre ce qui la consomme. Source : {src}.", 2);
         }

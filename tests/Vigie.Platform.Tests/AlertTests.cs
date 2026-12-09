@@ -66,6 +66,27 @@ public sealed class AlertTests
     }
 
     [Fact]
+    public void A_processor_held_back_under_load_is_announced_but_not_when_idle()
+    {
+        var idle = new AlertEvaluator();
+        var busy = new AlertEvaluator();
+
+        for (var i = 0; i < 6; i++)
+        {
+            Assert.Empty(idle.Evaluate(T0.AddSeconds(30 * i), Live(T0, ("cpu.load", 5), ("cpu.perfLimit", 40)), [], null, Limits));
+        }
+
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Empty(busy.Evaluate(T0.AddSeconds(30 * i), Live(T0, ("cpu.load", 90), ("cpu.perfLimit", 70)), [], null, Limits));
+        }
+
+        var alert = Assert.Single(busy.Evaluate(T0.AddSeconds(90), Live(T0, ("cpu.load", 90), ("cpu.perfLimit", 70)), [], null, Limits));
+        Assert.Contains("70 %", alert.Text, StringComparison.Ordinal);
+        Assert.Empty(new AlertEvaluator().Evaluate(T0, Live(T0, ("cpu.load", 90), ("cpu.perfLimit", 100)), [], null, Limits));
+    }
+
+    [Fact]
     public void A_nearly_full_disk_leads_to_the_disk_space_page_twice_a_day_at_most()
     {
         var e = new AlertEvaluator();

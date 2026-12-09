@@ -19,8 +19,10 @@ public partial class MainWindow : FluentWindow
         Loaded += (_, _) =>
         {
             // Vigie's palette is designed for the dark theme; the accent is the brand teal, not the Windows accent.
-            ApplicationThemeManager.Apply(ApplicationTheme.Dark, WindowBackdropType.Mica, false);
+            // Its own background (ink and teal glow) instead of the wallpaper-tinted Mica, so Vigie looks the same everywhere.
+            ApplicationThemeManager.Apply(ApplicationTheme.Dark, WindowBackdropType.None, false);
             ApplicationAccentColorManager.Apply(Color.FromRgb(0x14, 0xB8, 0xA6), ApplicationTheme.Dark);
+            Background = (Brush)FindResource("AppBackgroundBrush");
             Nav.Navigate(typeof(DashboardPage));
         };
     }
@@ -39,6 +41,7 @@ public partial class MainWindow : FluentWindow
             {
                 AlertTarget.Storage => typeof(StoragePage),
                 AlertTarget.Maintenance => typeof(MaintenancePage),
+                AlertTarget.Optimize => typeof(OptimizePage),
                 _ => typeof(DashboardPage),
             });
         }

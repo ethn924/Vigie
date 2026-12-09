@@ -662,6 +662,7 @@ public partial class SettingsViewModel : ObservableObject
         _alertGpuTempC = _s.AlertGpuTempC;
         _alertMemoryPercent = _s.AlertMemoryPercent;
         _alertDiskFreePercent = _s.AlertDiskFreePercent;
+        _weeklyAnalysis = _s.WeeklyAnalysis;
         _startWithWindows = _app.System.Registry.Get(RegistryRoot.CurrentUser, VigieAutostartOperation.RunKey, VigieAutostartOperation.ValueName) is not null;
         RefreshService();
     }
@@ -699,6 +700,15 @@ public partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _startWithWindows;
+
+    [ObservableProperty]
+    private bool _weeklyAnalysis;
+
+    partial void OnWeeklyAnalysisChanged(bool value)
+    {
+        _s.WeeklyAnalysis = value;
+        Save();
+    }
 
     private bool _changingStartup;
 

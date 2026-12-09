@@ -717,6 +717,97 @@ public sealed partial class AppInstallOperation(ISystemContext context) : IOpera
     }
 }
 
+/// <summary>
+/// Uninstalls one application known to winget, by its exact identifier, through its own uninstaller. Undo reinstalls
+/// it from winget (latest version). Drivers and components other programs depend on are refused.
+/// </summary>
+public sealed partial class AppUninstallOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "apps.uninstall";
+
+    public string Id => OpId;
+
+    public string Title => "Désinstallation d'une application";
+
+    /// <summary>Reinstalling gives the program back, not necessarily its settings.</summary>
+    public Reversibility Reversibility => Reversibility.PartiallyReversible;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    /// <summary>winget runs as the user; an uninstaller that needs administrator rights asks Windows itself.</summary>
+    public bool RequiresElevation(OperationRequest request) => false;
+
+    public static OperationRequest Request(string id, string name) => OperationRequest.Of(OpId, ("id", id), ("name", name));
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^Microsoft\.(VCRedist|DotNet|WindowsAppRuntime|VCLibs|UI\.Xaml|EdgeWebView2Runtime|Edge|AppInstaller|WindowsTerminal)(\.|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex SharedComponent();
+
+    /// <summary>Runtimes and system parts other programs rely on: removing them breaks games and applications.</summary>
+    public static bool IsProtected(string id, string? name) => SharedComponent().IsMatch(id) || AppInstallOperation.IsDriverPackage(id, name);
+
+    public ValidationResult Validate(OperationRequest r)
+    {
+        var id = r.Get("id");
+        if (!AppInstallOperation.IsValidId(id))
+        {
+            return ValidationResult.Fail("Identifiant d'application invalide.");
+        }
+
+        return IsProtected(id!, r.Get("name")) ? ValidationResult.Fail("Composant partagé ou pilote : Vigie ne le désinstalle pas.") : ValidationResult.Ok;
+    }
+
+    private static string Label(OperationRequest r) => r.Get("name") is { Length: > 0 } n ? n : r.Get("id")!;
+
+    public async Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        if (!context.Packages.IsAvailable)
+        {
+            return new Inspection(false, ["winget (Programme d'installation d'application) est absent."], "inconnu", "Désinstallée", []);
+        }
+
+        var installed = await context.Packages.IsInstalledAsync(r.Get("id")!, ct).ConfigureAwait(false);
+        return new Inspection(true, ["winget présent"], installed ? $"{Label(r)} installée" : $"{Label(r)} absente", $"{Label(r)} désinstallée",
+            ["Le programme de désinstallation de l'application s'exécute ; il peut demander une confirmation ou une autorisation administrateur.",
+             "Défaire la réinstalle depuis winget (dernière version) ; ses réglages ne sont pas garantis."], !installed);
+    }
+
+    public async Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) =>
+        new(Id, new Dictionary<string, string?>
+        {
+            ["id"] = r.Get("id"),
+            ["wasInstalled"] = (await context.Packages.IsInstalledAsync(r.Get("id")!, ct).ConfigureAwait(false)) ? "true" : "false",
+        });
+
+    public async Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
+    {
+        var result = await context.Packages.UninstallAsync(r.Get("id")!, progress, ct).ConfigureAwait(false);
+        return result.ExitCode == 0 ? StepResult.Ok($"{Label(r)} désinstallée.") : StepResult.Fail($"Désinstallation de {Label(r)} refusée : {result.Summary}");
+    }
+
+    public async Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct) =>
+        await context.Packages.IsInstalledAsync(r.Get("id")!, ct).ConfigureAwait(false)
+            ? StepResult.Fail("winget trouve encore l'application après désinstallation.")
+            : StepResult.Ok("Application absente pour winget après désinstallation.");
+
+    public async Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct)
+    {
+        var id = backup.Get("id");
+        if (!AppInstallOperation.IsValidId(id))
+        {
+            return StepResult.Fail("Sauvegarde illisible.");
+        }
+
+        if (backup.Get("wasInstalled") != "true")
+        {
+            return StepResult.Ok("L'application n'était pas installée : rien à remettre.");
+        }
+
+        var result = await context.Packages.InstallAsync(id!, null, ct).ConfigureAwait(false);
+        var back = await context.Packages.IsInstalledAsync(id!, ct).ConfigureAwait(false);
+        return back ? StepResult.Ok($"{id} réinstallée.") : StepResult.Fail($"Réinstallation de {id} refusée : {result.Summary}");
+    }
+}
+
 public static class Catalog
 {
     /// <summary>The complete whitelist. Nothing else can run, in the app or in the elevated helper.</summary>
@@ -737,5 +828,6 @@ public static class Catalog
         .Register(ScheduledTaskOperation.OpId, c => new ScheduledTaskOperation(c))
         .Register(WindowsPreferenceOperation.OpId, c => new WindowsPreferenceOperation(c))
         .Register(AppInstallOperation.OpId, c => new AppInstallOperation(c))
-        .Register(VigieAutostartOperation.OpId, c => new VigieAutostartOperation(c));
+        .Register(VigieAutostartOperation.OpId, c => new VigieAutostartOperation(c))
+        .Register(AppUninstallOperation.OpId, c => new AppUninstallOperation(c));
 }

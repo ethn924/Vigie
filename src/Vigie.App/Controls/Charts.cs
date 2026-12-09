@@ -84,13 +84,30 @@ public sealed class Sparkline : FrameworkElement
 
         line.Freeze();
         area.Freeze();
-        var fill = Stroke.Clone();
-        fill.Opacity = 0.18;
+
+        // Quiet guides at a quarter, half and three quarters of the scale.
+        var grid = new Pen(new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)), 1);
+        grid.Freeze();
+        foreach (var f in new[] { 0.25, 0.5, 0.75 })
+        {
+            var y = Math.Round(h * f) + 0.5;
+            dc.DrawLine(grid, new Point(0, y), new Point(w, y));
+        }
+
+        var color = Stroke is SolidColorBrush solid ? solid.Color : Color.FromRgb(0x14, 0xB8, 0xA6);
+        var fill = new LinearGradientBrush(Color.FromArgb(90, color.R, color.G, color.B), Color.FromArgb(0, color.R, color.G, color.B), 90);
         fill.Freeze();
         dc.DrawGeometry(fill, null, area);
-        var pen = new Pen(Stroke, 1.6) { LineJoin = PenLineJoin.Round };
+        var pen = new Pen(Stroke, 2) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
         pen.Freeze();
         dc.DrawGeometry(null, pen, line);
+
+        // The latest value, where the eye looks first.
+        var last = new Point(x0 + (v.Count - 1) * step, h - Math.Clamp(v[^1] / max, 0, 1) * (h - 2) - 1);
+        var halo = new SolidColorBrush(Color.FromArgb(60, color.R, color.G, color.B));
+        halo.Freeze();
+        dc.DrawEllipse(halo, null, last, 6, 6);
+        dc.DrawEllipse(Stroke, null, last, 3, 3);
     }
 }
 

@@ -59,6 +59,7 @@ public sealed class CpuCounterSource : LiveSourceBase
     private readonly PerformanceCounter? _utility;
     private readonly PerformanceCounter? _performance;
     private readonly PerformanceCounter? _nominal;
+    private readonly PerformanceCounter? _limit;
     private readonly List<(string Instance, PerformanceCounter Utility, PerformanceCounter Performance)> _cores = [];
 
     public CpuCounterSource()
@@ -82,6 +83,18 @@ public sealed class CpuCounterSource : LiveSourceBase
 
             _utility.NextValue();
             _performance.NextValue();
+            try
+            {
+                // How much of its nominal performance the processor may give right now: below 100 %, something
+                // (temperature, power budget, power plan, firmware) holds it back.
+                _limit = new PerformanceCounter(cat, "% Performance Limit", "_Total", true);
+                _limit.NextValue();
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                _limit = null;
+            }
+
             foreach (var c in _cores)
             {
                 c.Utility.NextValue();
@@ -108,6 +121,10 @@ public sealed class CpuCounterSource : LiveSourceBase
         };
         var perf = _performance!.NextValue();
         list.Add(R("cpu.clock.effective", "Fréquence effective moyenne", SensorKind.Clock, nominal * perf / 100.0, "MHz", now));
+        if (_limit is not null)
+        {
+            list.Add(R("cpu.perfLimit", "Limite de performance (100 % = aucune limite)", SensorKind.Load, _limit.NextValue(), "%", now));
+        }
         var index = 0;
         foreach (var (_, utility, performance) in _cores)
         {

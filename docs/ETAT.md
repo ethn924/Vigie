@@ -1,12 +1,12 @@
 # État du projet
 
-Mis à jour : 2026-12-09 (v1.3.0).
+Mis à jour : 2026-12-09 (v1.4.0).
 
 ## Fait et testé
 
 - Cœur transactions (inspection, sauvegarde, application, vérification, retour arrière, simulation, journal, défaire).
 - Collecteurs matériel et système (inventaire avec source et couverture, journaux, sécurité, démarrage, jeux, réseau).
-- 17 opérations en liste blanche, élévation ponctuelle par `Vigie.Elevated` (UAC par transaction).
+- 18 opérations en liste blanche, élévation ponctuelle par `Vigie.Elevated` (UAC par transaction).
 - Moteur de recommandation, scores de santé, parcours « Optimiser » en 9 étapes.
 - App WPF : 16 pages, mises à jour vérifiées par SHA-256, export masqué.
 - Service Windows en lecture seule (LibreHardwareMonitor, SMART, démarrages).
@@ -53,10 +53,13 @@ Mis à jour : 2026-12-09 (v1.3.0).
   (températures, mémoire, espace libre, santé des disques), une fois par problème, seuils dans Paramètres, alerte de
   test, liste des alertes de la session ; la croix garde Vigie en veille ; lancement avec Windows en option
   (`vigie.setAutostart`, réduit, sans analyse) ; un clic sur une alerte ouvre la page concernée.
+- v1.4.0 : refonte visuelle (fond propre, surfaces, typographie, transitions, courbes, tuiles avec icônes, menu
+  aligné) ; processeur bridé sous charge (tableau de bord et alerte) ; désinstallation par winget depuis la liste des
+  applications (`apps.uninstall`) ; bilan automatique hebdomadaire quand le PC est calme.
 
 ## En cours
 
-- Rien : v1.3.0 en publication.
+- Rien : v1.4.0 en publication.
 
 ## À vérifier (installation réelle, demande l'UAC)
 

@@ -53,6 +53,9 @@ public partial class LiveTile(string title, double maximum = double.NaN) : Obser
 {
     public string Title { get; } = title;
 
+    /// <summary>Fluent icon name shown next to the title.</summary>
+    public string Icon { get; init; } = "DataUsage24";
+
     public double Maximum { get; } = maximum;
 
     [ObservableProperty]

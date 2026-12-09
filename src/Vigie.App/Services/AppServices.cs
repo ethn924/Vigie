@@ -53,6 +53,11 @@ public sealed class AppSettings
 
     public int AlertDiskFreePercent { get; set; } = 10;
 
+    /// <summary>Once a week, when the PC is quiet, Vigie analyses it and says what it found (it changes nothing).</summary>
+    public bool WeeklyAnalysis { get; set; } = true;
+
+    public DateTimeOffset? LastWeeklyAnalysis { get; set; }
+
     /// <summary>Suggestions the user chose to hide (recommendation ids); they can be shown again.</summary>
     public List<string> DismissedRecommendations { get; set; } = [];
 
