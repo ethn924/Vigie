@@ -34,6 +34,10 @@ public sealed class RealSystemContext : ISystemContext
     public INetworkMaintenance Network { get; } = new RealNetwork();
 
     public IScheduledTasks Tasks { get; } = new RealScheduledTasks();
+
+    public IPackageManager Packages { get; } = new RealPackages();
+
+    public IDesktopSettings Desktop { get; } = new RealDesktop();
 }
 
 /// <summary>Task Scheduler through its COM API. Only the Enabled flag is ever written.</summary>
@@ -174,9 +178,14 @@ internal static class SystemTool
 
     public static string Path(string exe) => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), exe);
 
-    public static async Task<(int ExitCode, string Output)> RunAsync(string exe, IReadOnlyList<string> args, Encoding? encoding, IProgress<string>? progress, CancellationToken ct)
+    public static Task<(int ExitCode, string Output)> RunAsync(string exe, IReadOnlyList<string> args, Encoding? encoding, IProgress<string>? progress, CancellationToken ct) =>
+        RunFileAsync(Path(exe), args, encoding, progress, ct);
+
+    /// <summary>Runs a program given by its full, fixed path (never a name searched in PATH).</summary>
+    public static async Task<(int ExitCode, string Output)> RunFileAsync(string file, IReadOnlyList<string> args, Encoding? encoding, IProgress<string>? progress, CancellationToken ct)
     {
-        var psi = new ProcessStartInfo(Path(exe))
+        var exe = System.IO.Path.GetFileName(file);
+        var psi = new ProcessStartInfo(file)
         {
             UseShellExecute = false,
             RedirectStandardOutput = true,
@@ -539,4 +548,161 @@ internal sealed class RealNetwork : INetworkMaintenance
         var (code, output) = await SystemTool.RunAsync("ipconfig.exe", ["/flushdns"], null, null, ct).ConfigureAwait(false);
         return code == 0 ? StepResult.Ok("Cache DNS vidé.") : StepResult.Fail(output.Trim());
     }
+}
+
+/// <summary>
+/// winget at its fixed place (App Installer alias in the user's WindowsApps folder), with fixed argument shapes:
+/// export, list one exact identifier, install or uninstall one exact identifier from the winget catalog.
+/// </summary>
+internal sealed class RealPackages : IPackageManager
+{
+    private static string Exe => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WindowsApps", "winget.exe");
+
+    public bool IsAvailable => File.Exists(Exe);
+
+    private static Task<(int ExitCode, string Output)> Run(IReadOnlyList<string> args, IProgress<string>? progress, CancellationToken ct) =>
+        SystemTool.RunFileAsync(Exe, args, Encoding.UTF8, progress, ct);
+
+    public async Task<PackageInventory> InventoryAsync(CancellationToken ct)
+    {
+        var file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"vigie-winget-{Guid.NewGuid():N}.json");
+        try
+        {
+            var (code, output) = await Run(["export", "-o", file, "--source", "winget", "--disable-interactivity"], null, ct).ConfigureAwait(false);
+            if (code != 0 || !File.Exists(file))
+            {
+                throw new InvalidOperationException("winget n'a pas pu lister les applications : " + LastLine(output));
+            }
+
+            var ids = WingetText.ExportedIds(await File.ReadAllTextAsync(file, ct).ConfigureAwait(false));
+            var notInCatalog = WingetText.NotInCatalog(output);
+            var (_, list) = await Run(["list", "--source", "winget", "--disable-interactivity"], null, ct).ConfigureAwait(false);
+            var names = WingetText.Names(list, ids);
+            return new PackageInventory([.. ids.Select(id => new InstalledPackage(id, names.TryGetValue(id, out var n) ? n : id))], notInCatalog);
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
+    public async Task<bool> IsInstalledAsync(string id, CancellationToken ct)
+    {
+        var (code, _) = await Run(["list", "--id", id, "--exact", "--source", "winget", "--disable-interactivity"], null, ct).ConfigureAwait(false);
+        return code == 0;
+    }
+
+    public async Task<ToolRunResult> InstallAsync(string id, IProgress<string>? progress, CancellationToken ct)
+    {
+        var (code, output) = await Run(["install", "--id", id, "--exact", "--source", "winget", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"], progress, ct).ConfigureAwait(false);
+        return new ToolRunResult(code, LastLine(output), output, false);
+    }
+
+    public async Task<ToolRunResult> UninstallAsync(string id, IProgress<string>? progress, CancellationToken ct)
+    {
+        var (code, output) = await Run(["uninstall", "--id", id, "--exact", "--source", "winget", "--silent", "--disable-interactivity"], progress, ct).ConfigureAwait(false);
+        return new ToolRunResult(code, LastLine(output), output, false);
+    }
+
+    private static string LastLine(string output) =>
+        output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault(l => l.Any(char.IsLetter)) ?? "aucun message";
+}
+
+/// <summary>Makes Windows re-read a setting just written in the registry, the way the Settings app does.</summary>
+internal sealed class RealDesktop : IDesktopSettings
+{
+    private const uint SpiSetKeyboardSpeed = 0x000B;
+    private const uint SpiSetKeyboardDelay = 0x0017;
+    private const uint SpiSetMouse = 0x0004;
+    private const uint SpiSetMouseSpeed = 0x0071;
+    private const uint SpiSetStickyKeys = 0x003B;
+    private const uint SpifSendChange = 0x02;
+
+    public void Refresh(DesktopArea area)
+    {
+        switch (area)
+        {
+            case DesktopArea.Theme:
+                Broadcast("ImmersiveColorSet");
+                break;
+            case DesktopArea.Explorer:
+                Broadcast("TraySettings");
+                SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
+                break;
+            case DesktopArea.Mouse:
+                if (Number(@"Control Panel\Mouse", "MouseThreshold1") is { } t1 && Number(@"Control Panel\Mouse", "MouseThreshold2") is { } t2 && Number(@"Control Panel\Mouse", "MouseSpeed") is { } speed)
+                {
+                    var values = new[] { t1, t2, speed };
+                    SystemParametersInfo(SpiSetMouse, 0, values, SpifSendChange);
+                }
+
+                if (Number(@"Control Panel\Mouse", "MouseSensitivity") is { } sensitivity)
+                {
+                    SystemParametersInfo(SpiSetMouseSpeed, 0, (IntPtr)sensitivity, SpifSendChange);
+                }
+
+                break;
+            case DesktopArea.Keyboard:
+                if (Number(@"Control Panel\Keyboard", "KeyboardDelay") is { } delay)
+                {
+                    SystemParametersInfo(SpiSetKeyboardDelay, (uint)delay, IntPtr.Zero, SpifSendChange);
+                }
+
+                if (Number(@"Control Panel\Keyboard", "KeyboardSpeed") is { } rate)
+                {
+                    SystemParametersInfo(SpiSetKeyboardSpeed, (uint)rate, IntPtr.Zero, SpifSendChange);
+                }
+
+                break;
+            case DesktopArea.StickyKeys:
+                if (Number(@"Control Panel\Accessibility\StickyKeys", "Flags") is { } flags)
+                {
+                    var sk = new StickyKeys { Size = (uint)Marshal.SizeOf<StickyKeys>(), Flags = (uint)flags };
+                    SystemParametersInfo(SpiSetStickyKeys, sk.Size, ref sk, SpifSendChange);
+                }
+
+                break;
+        }
+    }
+
+    private static int? Number(string key, string name)
+    {
+        using var k = Registry.CurrentUser.OpenSubKey(key);
+        return k?.GetValue(name) is string s && int.TryParse(s, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
+    }
+
+    private static void Broadcast(string area) => SendMessageTimeout(new IntPtr(0xFFFF), 0x001A, IntPtr.Zero, area, 0x0002, 1000, out _);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StickyKeys
+    {
+        public uint Size;
+        public uint Flags;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern bool SystemParametersInfo(uint action, uint param, int[] values, uint winIni);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern bool SystemParametersInfo(uint action, uint param, IntPtr value, uint winIni);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern bool SystemParametersInfo(uint action, uint param, ref StickyKeys value, uint winIni);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, string lParam, uint flags, uint timeout, out IntPtr result);
+
+    [DllImport("shell32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
 }

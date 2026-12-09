@@ -12,14 +12,15 @@
             <TextBlock Style="{StaticResource PageSubtitle}" Text="Ce qui tourne maintenant, le plus gourmand en premier. Vigie n'arrête jamais un processus de lui-même : seulement celui que vous choisissez, après confirmation. Les processus vitaux de Windows ne peuvent pas être arrêtés." />
 
             <Border Style="{StaticResource HeroCard}">
-                <Grid>
-                    <TextBlock VerticalAlignment="Center" Style="{StaticResource Body}" Text="{Binding Summary}" />
-                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="Trier par" />
-                        <ComboBox MinWidth="130" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortBy}" />
-                        <CheckBox Margin="12,0,0,0" Content="Figer la liste" IsChecked="{Binding Paused}" />
-                    </StackPanel>
-                </Grid>
+                <StackPanel>
+                    <WrapPanel>
+                        <ui:TextBox Width="280" Margin="0,0,20,8" PlaceholderText="Rechercher un programme, un éditeur, un PID…" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Margin="0,0,8,8" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="Trier par" />
+                        <ComboBox MinWidth="130" Margin="0,0,20,8" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortBy}" />
+                        <CheckBox Margin="0,0,0,8" Content="Figer la liste" IsChecked="{Binding Paused}" />
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource Body}" Text="{Binding Summary}" TextWrapping="Wrap" />
+                </StackPanel>
             </Border>
 
             <Border Style="{StaticResource Card}">

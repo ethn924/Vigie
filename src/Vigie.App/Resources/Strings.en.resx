@@ -7,6 +7,9 @@
   <data name="Nav_Dashboard" xml:space="preserve"><value>Dashboard</value></data>
   <data name="Nav_Optimize" xml:space="preserve"><value>Optimize</value></data>
   <data name="Nav_Hardware" xml:space="preserve"><value>Hardware</value></data>
+  <data name="Nav_NewPc" xml:space="preserve">
+    <value>New PC</value>
+  </data>
   <data name="Nav_Processes" xml:space="preserve"><value>Processes</value></data>
   <data name="Nav_Storage" xml:space="preserve"><value>Disk space</value></data>
   <data name="Nav_GroupPerformance" xml:space="preserve"><value>Performance</value></data>

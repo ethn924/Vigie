@@ -33,11 +33,16 @@ il se désinstalle à part.
 - **Optimiser mon PC au maximum** : diagnostic, détection, évaluation, plan, présentation, préparation, exécution,
   vérification, bilan. Les corrections sûres sont pré-cochées ; le reste est à examiner, avec le gain attendu, le risque et
   la manière de revenir en arrière. Point de restauration avant tout changement système.
+- **Nouveau PC** : sur l'ancien PC, Vigie écrit un profil (thème, barre des tâches, Explorateur, souris, clavier,
+  confidentialité, plan d'alimentation, réglages de jeu, programmes coupés au démarrage, liste des applications). Sur le
+  nouveau, Vigie compare le profil avec le PC, ne propose que ce qui diffère et installe les applications cochées une par
+  une depuis le catalogue officiel winget. Le profil ne contient ni mot de passe, ni numéro de série, ni nom de compte ;
+  les pilotes ne sont jamais installés ; chaque changement se défait depuis l'Historique.
 - **Matériel** : inventaire détaillé, avec pour chaque valeur sa source, sa fiabilité et sa couverture (détectée,
   partielle, non disponible, non prise en charge, erreur). Aucune valeur n'est inventée.
 - **Diagnostic** : écrans bleus expliqués, réinitialisations du pilote graphique, erreurs disque, périphériques en
   défaut, durées de démarrage.
-- **Processus** : ce qui tourne, trié par processeur ou mémoire, rafraîchi en continu ; priorité, et arrêt d'un processus
+- **Processus** : ce qui tourne, avec recherche, trié par processeur ou mémoire, rafraîchi en continu ; priorité, et arrêt d'un processus
   choisi par vous après confirmation (fermeture normale d'abord). Les processus vitaux de Windows et Vigie sont refusés.
 - **Démarrage et applications** : programmes au démarrage (désactivables, réactivables), services tiers, applications
   installées, suites « d'optimisation » qui se contredisent.

@@ -33,3 +33,18 @@ processus vitaux de Windows et Vigie lui-même, et demande d'abord au programme 
 
 L'analyseur mesure et ouvre l'Explorateur ; il ne supprime rien. Supprimer des fichiers personnels choisis à la main
 n'entre pas dans la liste blanche : l'utilisateur garde la main, avec la corbeille de Windows.
+
+## 2026-12-09 — « Nouveau PC » : profil de réglages et applications winget
+
+Objectif du mainteneur : retrouver ses réglages sur un PC neuf avec Vigie seulement.
+- Profil JSON versionné (`vigie-profile`, version 1), écrit par l'utilisateur où il veut. Aucun numéro de série, MAC,
+  nom de machine ni nom de compte ; les chemins sont écrits relativement aux dossiers de l'utilisateur (`%LOCALAPPDATA%`…).
+- Réglages Windows : liste blanche fixe de 22 réglages par utilisateur (`windows.setPreference`), chacun avec ses valeurs
+  autorisées ; « absent » veut dire « défaut de Windows » et se rétablit en supprimant la valeur. Windows est prévenu
+  (`WM_SETTINGCHANGE`, `SystemParametersInfo`) pour que le changement se voie sans fermer la session.
+- Applications : `winget` à son emplacement fixe, identifiant exact, source `winget` seulement (`apps.install`), une
+  transaction par application pour qu'un échec ne défasse pas les autres ; défaire = désinstaller. Les paquets de pilote
+  sont refusés (nom ou identifiant) : la règle « jamais d'installation de pilote » reste entière.
+- Exclus volontairement : Wi-Fi (`netsh wlan export key=clear` écrirait les mots de passe en clair), applications par
+  défaut (protégées par Windows), fond d'écran (chemin personnel), fichiers (OneDrive, sauvegarde Windows) : la page
+  renvoie vers les bons écrans de Windows.

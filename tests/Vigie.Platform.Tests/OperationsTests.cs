@@ -30,7 +30,8 @@ public sealed class OperationsTests
         [
             "power.setActivePlan", "startup.setEnabled", "gpu.setPreference", "gaming.setGameMode", "gaming.setHags",
             "gaming.setBackgroundRecording", "storage.optimize", "system.restorePoint", "system.repair", "cleanup.files",
-            "network.flushDns", "process.tune", "process.stop", "maintenance.setScheduledTask",
+            "network.flushDns", "process.tune", "process.stop", "maintenance.setScheduledTask", "windows.setPreference",
+            "apps.install",
         ];
         Assert.Equal(expected.Order(), Catalog.Create().Ids.Order());
     }

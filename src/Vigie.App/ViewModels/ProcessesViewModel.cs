@@ -44,6 +44,11 @@ public partial class ProcessesViewModel : ObservableObject
     private bool _paused;
 
     [ObservableProperty]
+    private string _search = string.Empty;
+
+    partial void OnSearchChanged(string value) => Sample();
+
+    [ObservableProperty]
     private string _summary = "Lecture des processus…";
 
     partial void OnSortByChanged(string value) => Sample();
@@ -76,18 +81,26 @@ public partial class ProcessesViewModel : ObservableObject
     {
         var all = _processes.Sample();
         var keep = SelectedProcess?.Pid;
+        var term = Search.Trim();
+        var shown = term.Length == 0 ? all : [.. all.Where(p => Matches(p, term))];
         var ordered = SortBy == "Mémoire"
-            ? all.OrderByDescending(p => p.PrivateBytes)
-            : all.OrderByDescending(p => p.CpuPercent).ThenByDescending(p => p.PrivateBytes);
+            ? shown.OrderByDescending(p => p.PrivateBytes)
+            : shown.OrderByDescending(p => p.CpuPercent).ThenByDescending(p => p.PrivateBytes);
         Processes.Clear();
-        foreach (var p in ordered.Take(40))
+        foreach (var p in ordered.Take(term.Length == 0 ? 40 : 200))
         {
             Processes.Add(p);
         }
 
         SelectedProcess = Processes.FirstOrDefault(p => p.Pid == keep);
-        Summary = $"{all.Count} processus · processeur {all.Sum(p => p.CpuPercent):0} % · mémoire privée {Units.Bytes(all.Sum(p => p.PrivateBytes))} · source : Windows (compteurs de processus)";
+        Summary = (term.Length == 0 ? string.Empty : $"{shown.Count} sur ") + $"{all.Count} processus · processeur {all.Sum(p => p.CpuPercent):0} % · mémoire privée {Units.Bytes(all.Sum(p => p.PrivateBytes))} · source : Windows (compteurs de processus)";
     }
+
+    private static bool Matches(ProcessInfo p, string term) =>
+        p.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+        (p.Description?.Contains(term, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
+        (p.Company?.Contains(term, StringComparison.CurrentCultureIgnoreCase) ?? false) ||
+        p.Pid.ToString(CultureInfo.InvariantCulture) == term;
 
     private bool CanAct() => SelectedProcess is { Critical: false };
 
@@ -112,7 +125,7 @@ public partial class ProcessesViewModel : ObservableObject
         }
 
         await Dialogs.RunWithConfirmationAsync($"Priorité de {p.Name}",
-            [OperationRequest.Of(ProcessTuningOperation.OpId, ("pid", p.Pid.ToString(CultureInfo.InvariantCulture)), ("priority", Priority.ToString()))],
+            [OperationRequest.Of(ProcessTuningOperation.OpId, ("pid", p.Pid.ToString(CultureInfo.InvariantCulture)), ("name", p.Name), ("priority", Priority.ToString()))],
             _app.Settings.SimulationByDefault);
         Sample();
     }

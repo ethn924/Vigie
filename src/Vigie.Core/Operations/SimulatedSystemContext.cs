@@ -21,6 +21,7 @@ public sealed class SimulatedSystemContext : ISystemContext
         Processes = new SimProcesses(real.Processes, Record);
         Network = new SimNetwork(Record);
         Tasks = new SimTasks(real.Tasks, Record);
+        Packages = new SimPackages(real.Packages, Record);
         IsElevated = true;
     }
 
@@ -46,6 +47,11 @@ public sealed class SimulatedSystemContext : ISystemContext
     public INetworkMaintenance Network { get; }
 
     public IScheduledTasks Tasks { get; }
+
+    public IPackageManager Packages { get; }
+
+    /// <summary>Nothing was written to Windows, so there is nothing for it to re-read.</summary>
+    public IDesktopSettings Desktop => NoDesktopRefresh.Instance;
 
     public IReadOnlyList<string> Changes
     {
@@ -256,6 +262,31 @@ public sealed class SimulatedSystemContext : ISystemContext
             {
                 _overlay[path] = enabled;
             }
+        }
+    }
+    private sealed class SimPackages(IPackageManager real, Action<string> record) : IPackageManager
+    {
+        private readonly ConcurrentDictionary<string, bool> _installed = new(StringComparer.OrdinalIgnoreCase);
+
+        public bool IsAvailable => real.IsAvailable;
+
+        public Task<PackageInventory> InventoryAsync(CancellationToken ct) => real.InventoryAsync(ct);
+
+        public async Task<bool> IsInstalledAsync(string id, CancellationToken ct) =>
+            _installed.TryGetValue(id, out var v) ? v : await real.IsInstalledAsync(id, ct).ConfigureAwait(false);
+
+        public Task<ToolRunResult> InstallAsync(string id, IProgress<string>? progress, CancellationToken ct)
+        {
+            _installed[id] = true;
+            record($"winget install --id {id} --exact");
+            return Task.FromResult(new ToolRunResult(0, $"[Simulation] {id} serait installée.", string.Empty, true));
+        }
+
+        public Task<ToolRunResult> UninstallAsync(string id, IProgress<string>? progress, CancellationToken ct)
+        {
+            _installed[id] = false;
+            record($"winget uninstall --id {id} --exact");
+            return Task.FromResult(new ToolRunResult(0, $"[Simulation] {id} serait désinstallée.", string.Empty, true));
         }
     }
 }

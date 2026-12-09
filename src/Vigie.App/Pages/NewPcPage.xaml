@@ -1,0 +1,194 @@
+<Page
+    x:Class="Vigie.App.Pages.NewPcPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:e="clr-namespace:Vigie.Operations.Engine;assembly=Vigie.Operations"
+    xmlns:l="clr-namespace:Vigie.App.Localization"
+    xmlns:vm="clr-namespace:Vigie.App.ViewModels"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Nouveau PC">
+    <Page.Resources>
+        <DataTemplate x:Key="ProfileRowTemplate" DataType="{x:Type vm:ProfileRow}">
+            <Grid Margin="0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="36" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <CheckBox VerticalAlignment="Center" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSelect}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Body}" Text="{Binding Item.Label}" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Change}" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Item.Reason}" TextWrapping="Wrap" Visibility="{Binding Item.Reason, Converter={StaticResource NullToCollapsed}}" />
+                    <TextBlock Style="{StaticResource Caption}" FontWeight="SemiBold" Text="{Binding Result}" TextWrapping="Wrap" Visibility="{Binding Result, Converter={StaticResource NullToCollapsed}}" />
+                </StackPanel>
+                <Border x:Name="Badge" Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource Pill}">
+                    <TextBlock FontSize="12" Foreground="White" Text="{Binding StatusText}" />
+                </Border>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Item.Status}" Value="{x:Static e:ProfileItemStatus.ToApply}">
+                    <Setter TargetName="Badge" Property="Background" Value="{StaticResource InfoBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Item.Status}" Value="{x:Static e:ProfileItemStatus.Same}">
+                    <Setter TargetName="Badge" Property="Background" Value="{StaticResource GoodBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Item.Status}" Value="{x:Static e:ProfileItemStatus.NotApplicable}">
+                    <Setter TargetName="Badge" Property="Background" Value="{StaticResource MutedBrush}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Page.Resources>
+
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Nav_NewPc}" />
+            <TextBlock Style="{StaticResource PageSubtitle}" Text="Retrouvez vos réglages et vos applications sur un autre PC, avec Vigie seulement. Rien n'est changé sans votre accord, et chaque changement se défait depuis l'Historique." />
+
+            <Border Style="{StaticResource HeroCard}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="1. Sur ce PC : créer votre profil" />
+                        <TextBlock Margin="0,0,0,12" Style="{StaticResource Body}" TextWrapping="Wrap"
+                            Text="Vigie relève vos réglages de Windows (thème, barre des tâches, Explorateur, souris, clavier, confidentialité), le plan d'alimentation, les réglages de jeu, les programmes coupés au démarrage et la liste de vos applications. Le fichier ne contient ni mot de passe, ni numéro de série, ni nom de compte." />
+                        <ui:Button HorizontalAlignment="Left" Appearance="Primary" Command="{Binding CreateProfileCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Margin="0,0,8,0" Symbol="Save24" />
+                                <TextBlock Text="Créer mon profil…" />
+                            </StackPanel>
+                        </ui:Button>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="2. Sur le nouveau PC : appliquer le profil" />
+                        <TextBlock Margin="0,0,0,12" Style="{StaticResource Body}" TextWrapping="Wrap"
+                            Text="Installez Vigie, ouvrez le fichier : Vigie compare avec ce PC et ne propose que ce qui diffère. Vous cochez, vous appliquez, les applications s'installent une par une depuis le catalogue officiel winget." />
+                        <ui:Button HorizontalAlignment="Left" Appearance="Secondary" Command="{Binding OpenProfileCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Margin="0,0,8,0" Symbol="FolderOpen24" />
+                                <TextBlock Text="Ouvrir un profil…" />
+                            </StackPanel>
+                        </ui:Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <StackPanel Margin="0,0,0,12" Orientation="Horizontal" Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}">
+                <ui:ProgressRing Width="18" Height="18" Margin="0,0,10,0" IsIndeterminate="True" Visibility="{Binding Busy, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource Body}" Text="{Binding Status}" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Border Style="{StaticResource Card}" Visibility="{Binding SavedPath, Converter={StaticResource NullToCollapsed}}">
+                <Grid>
+                    <StackPanel Margin="0,0,180,0">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Profil enregistré" />
+                        <TextBlock Style="{StaticResource Body}" Text="{Binding SavedSummary}" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" Text="{Binding SavedPath}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ui:Button HorizontalAlignment="Right" VerticalAlignment="Center" Appearance="Secondary" Command="{Binding ShowFileCommand}" Content="Afficher le fichier" />
+                </Grid>
+            </Border>
+
+            <StackPanel Visibility="{Binding Profile, Converter={StaticResource NullToCollapsed}}">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Profil ouvert" />
+                        <TextBlock Style="{StaticResource Body}" Text="{Binding ProfileSummary}" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,2,0,8" Style="{StaticResource Body}" Text="{Binding Counts}" TextWrapping="Wrap" />
+                        <WrapPanel>
+                            <CheckBox Margin="0,0,24,0" Content="Masquer ce qui est déjà identique" IsChecked="{Binding HideSame}" />
+                            <CheckBox Content="Simuler seulement (ne rien changer)" IsChecked="{Binding Simulate}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Réglages" />
+                        <TextBlock Style="{StaticResource Caption}" Text="Rien à appliquer : ce PC a déjà les mêmes réglages." Visibility="{Binding Groups.Count, Converter={StaticResource ZeroToVisibility}}" />
+                        <ItemsControl ItemsSource="{Binding Groups}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ProfileGroup}">
+                                    <StackPanel Margin="0,8,0,4">
+                                        <TextBlock FontWeight="SemiBold" Style="{StaticResource Body}" Text="{Binding Name}" />
+                                        <ItemsControl ItemTemplate="{StaticResource ProfileRowTemplate}" ItemsSource="{Binding Rows}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <CheckBox Margin="0,12,0,0" Content="Reprendre aussi les réglages de Vigie (langue, actualisation, suggestions masquées)" IsChecked="{Binding IncludeVigieSettings}"
+                            Visibility="{Binding HasVigieSettings, Converter={StaticResource BoolToVisibility}}" />
+                        <ui:Button Margin="0,12,0,0" HorizontalAlignment="Left" Appearance="Primary" Command="{Binding ApplySettingsCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Margin="0,0,8,0" Symbol="Checkmark24" />
+                                <TextBlock Text="Appliquer les réglages cochés" />
+                            </StackPanel>
+                        </ui:Button>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <Grid>
+                            <StackPanel Margin="0,0,260,0">
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="Applications" />
+                                <TextBlock Style="{StaticResource Body}" Text="{Binding AppsHeader}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
+                                <ui:Button Margin="0,0,8,0" Appearance="Secondary" Command="{Binding SelectAllAppsCommand}" Content="Tout cocher" />
+                                <ui:Button Appearance="Secondary" Command="{Binding SelectNoAppsCommand}" Content="Tout décocher" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Margin="0,4,0,8" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                            Text="Installées depuis le catalogue officiel winget, dans leur dernière version. Vigie n'installe jamais de pilote : prenez-les sur le site du fabricant de votre PC ou de votre carte graphique, ou laissez Windows Update s'en charger." />
+                        <ItemsControl ItemTemplate="{StaticResource ProfileRowTemplate}" ItemsSource="{Binding Apps}" />
+                        <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                            <ui:Button Appearance="Primary" Command="{Binding InstallAppsCommand}">
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:SymbolIcon Margin="0,0,8,0" Symbol="ArrowDownload24" />
+                                    <TextBlock Text="Installer les applications cochées" />
+                                </StackPanel>
+                            </ui:Button>
+                            <ui:Button Margin="8,0,0,0" Appearance="Secondary" Command="{Binding StopInstallCommand}" Content="Arrêter après l'installation en cours"
+                                Visibility="{Binding Installing, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="À faire vous-même" />
+                        <TextBlock Margin="0,0,0,8" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                            Text="Windows protège ces réglages ou Vigie ne doit pas les copier (mots de passe, pilotes) : voici où les retrouver." />
+                        <WrapPanel>
+                            <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding OpenLinkCommand}" CommandParameter="ms-settings:defaultapps" Content="Navigateur et applications par défaut" />
+                            <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding OpenLinkCommand}" CommandParameter="ms-settings:network-wifi" Content="Wi-Fi" />
+                            <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding OpenLinkCommand}" CommandParameter="ms-settings:backup" Content="Fichiers : sauvegarde Windows et OneDrive" />
+                            <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding OpenLinkCommand}" CommandParameter="ms-settings:windowsupdate" Content="Windows Update et pilotes" />
+                            <ui:Button Margin="0,0,8,8" Appearance="Secondary" Command="{Binding OpenLinkCommand}" CommandParameter="ms-settings:display" Content="Écran : résolution et fréquence" />
+                        </WrapPanel>
+                        <StackPanel Visibility="{Binding ManualApps.Count, Converter={StaticResource CountToVisibility}}">
+                            <TextBlock Margin="0,8,0,4" FontWeight="SemiBold" Style="{StaticResource Body}" Text="Programmes absents du catalogue winget, à réinstaller depuis leur site ou leur lanceur" />
+                            <ItemsControl ItemsSource="{Binding ManualApps}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="3" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Margin="0,2,12,2" Style="{StaticResource Body}" Text="{Binding StringFormat='• {0}'}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

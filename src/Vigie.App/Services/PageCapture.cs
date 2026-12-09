@@ -22,7 +22,7 @@ internal static class PageCapture
 
     private static readonly Type[] Pages =
     [
-        typeof(DashboardPage), typeof(OptimizePage), typeof(ProcessesPage), typeof(StoragePage), typeof(HardwarePage), typeof(DiagnosticsPage), typeof(StartupPage), typeof(GamingPage),
+        typeof(DashboardPage), typeof(OptimizePage), typeof(NewPcPage), typeof(ProcessesPage), typeof(StoragePage), typeof(HardwarePage), typeof(DiagnosticsPage), typeof(StartupPage), typeof(GamingPage),
         typeof(NetworkPage), typeof(MaintenancePage), typeof(SecurityPage), typeof(BenchmarksPage), typeof(CoveragePage), typeof(HistoryPage), typeof(SettingsPage),
     ];
 
@@ -84,6 +84,22 @@ internal static class PageCapture
                     {
                         // A real scan of a small folder, so the result rows are drawn and checked too.
                         await storage.ScanAsync(AppServices.Current.Paths.Data);
+                        await Task.Delay(300);
+                    }
+
+                    if (type == typeof(NewPcPage) && Find<Page>(window, p => p is NewPcPage) is { DataContext: NewPcViewModel newPc })
+                    {
+                        // This PC's own profile with one setting changed, every row shown: rows, badges and buttons are drawn and checked too.
+                        var profile = await Task.Run(() => Vigie.Operations.Engine.ProfileService.CaptureAsync(AppServices.Current.System, Vigie.Collectors.Machine.SoftwareInventory.Startup(),
+                            Vigie.Collectors.Machine.SoftwareInventory.Applications(), "capture", null, CancellationToken.None));
+                        var alignment = profile.Preferences.FindIndex(x => x.Id == "taskbar.alignment");
+                        if (alignment >= 0)
+                        {
+                            profile.Preferences[alignment] = profile.Preferences[alignment] with { Values = [profile.Preferences[alignment].Values[0] == "dword:0" ? "dword:1" : "dword:0"] };
+                        }
+
+                        newPc.HideSame = false;
+                        await newPc.LoadAsync(profile);
                         await Task.Delay(300);
                     }
 

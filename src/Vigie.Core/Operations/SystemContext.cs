@@ -27,6 +27,12 @@ public interface ISystemContext
     INetworkMaintenance Network { get; }
 
     IScheduledTasks Tasks { get; }
+
+    /// <summary>Applications from the winget catalog. Contexts that do not offer it report winget as missing.</summary>
+    IPackageManager Packages => UnavailablePackages.Instance;
+
+    /// <summary>Tells Windows a desktop setting changed in the registry, so it shows without signing out.</summary>
+    IDesktopSettings Desktop => NoDesktopRefresh.Instance;
 }
 
 public enum RegistryRoot
@@ -232,4 +238,63 @@ public interface IScheduledTasks
     bool? IsEnabled(string path);
 
     void SetEnabled(string path, bool enabled);
+}
+
+public sealed record InstalledPackage(string Id, string Name);
+
+/// <summary>What winget sees on this PC: catalog packages, and installed programs it cannot match to its catalog.</summary>
+public sealed record PackageInventory(IReadOnlyList<InstalledPackage> Packages, IReadOnlyList<string> NotInCatalog);
+
+/// <summary>winget, limited to listing, installing and uninstalling one catalog package by its exact identifier.</summary>
+public interface IPackageManager
+{
+    bool IsAvailable { get; }
+
+    Task<PackageInventory> InventoryAsync(CancellationToken ct);
+
+    Task<bool> IsInstalledAsync(string id, CancellationToken ct);
+
+    Task<ToolRunResult> InstallAsync(string id, IProgress<string>? progress, CancellationToken ct);
+
+    Task<ToolRunResult> UninstallAsync(string id, IProgress<string>? progress, CancellationToken ct);
+}
+
+public sealed class UnavailablePackages : IPackageManager
+{
+    public static UnavailablePackages Instance { get; } = new();
+
+    public bool IsAvailable => false;
+
+    public Task<PackageInventory> InventoryAsync(CancellationToken ct) => Task.FromResult(new PackageInventory([], []));
+
+    public Task<bool> IsInstalledAsync(string id, CancellationToken ct) => Task.FromResult(false);
+
+    public Task<ToolRunResult> InstallAsync(string id, IProgress<string>? progress, CancellationToken ct) => throw new InvalidOperationException("winget est absent.");
+
+    public Task<ToolRunResult> UninstallAsync(string id, IProgress<string>? progress, CancellationToken ct) => throw new InvalidOperationException("winget est absent.");
+}
+
+/// <summary>Which part of the desktop re-reads its settings after a registry change.</summary>
+public enum DesktopArea
+{
+    None,
+    Theme,
+    Explorer,
+    Mouse,
+    Keyboard,
+    StickyKeys,
+}
+
+public interface IDesktopSettings
+{
+    void Refresh(DesktopArea area);
+}
+
+public sealed class NoDesktopRefresh : IDesktopSettings
+{
+    public static NoDesktopRefresh Instance { get; } = new();
+
+    public void Refresh(DesktopArea area)
+    {
+    }
 }

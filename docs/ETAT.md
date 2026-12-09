@@ -1,20 +1,20 @@
 # État du projet
 
-Mis à jour : 2026-12-09 (v1.1.0).
+Mis à jour : 2026-12-09 (v1.2.0).
 
 ## Fait et testé
 
 - Cœur transactions (inspection, sauvegarde, application, vérification, retour arrière, simulation, journal, défaire).
 - Collecteurs matériel et système (inventaire avec source et couverture, journaux, sécurité, démarrage, jeux, réseau).
-- 13 opérations en liste blanche, élévation ponctuelle par `Vigie.Elevated` (UAC par transaction).
+- 16 opérations en liste blanche, élévation ponctuelle par `Vigie.Elevated` (UAC par transaction).
 - Moteur de recommandation, scores de santé, parcours « Optimiser » en 9 étapes.
-- App WPF : 13 pages, mises à jour vérifiées par SHA-256, export masqué.
-- Service Windows en lecture seule (LibreHardwareMonitor, SMART, démarrages) : testé en console.
-- Benchmarks CPU, mémoire, stockage (DiskSpd téléchargé à la demande), images par seconde (PresentMon).
-- Release : `build/build-release.ps1` produit `artifacts/Vigie-Setup-x.y.z.exe` (47 Mo, autonome) et `SHA256SUMS.txt`.
--## En cours
-
-- Rien : v1.1.0 publiée et installée sur la machine de développement.
+- App WPF : 16 pages, mises à jour vérifiées par SHA-256, export masqué.
+- Service Windows en lecture seule (LibreHardwareMonitor, SMART, démarrages).
+- Benchmarks processeur, mémoire, stockage (DiskSpd téléchargé à la demande), images par seconde (PresentMon).
+- Release : `build/build-release.ps1` produit `artifacts/Vigie-Setup-x.y.z.exe` (autonome) et `SHA256SUMS.txt`.
+- v1.0.1 : mise à niveau silencieuse, compteurs de fiabilité des disques, message explicite quand le journal de
+  démarrage est vide (service DPS désactivé) au lieu d'une liste vide ; une fenêtre Vigie ouverte est fermée par
+  l'installateur au lieu d'annuler l'installation.
 - v1.0.2 : usure de 0 % d'un pont USB qui ne remplit aucun compteur affichée comme absente.
 - v1.0.3 : curseur « main » sur tout ce qui agit au clic (boutons, navigation, en-têtes de cartes, cases, interrupteurs,
   listes déroulantes), posé une fois sur les classes de base ; flèche gardée sur les barres de défilement et les
@@ -40,29 +40,27 @@ Mis à jour : 2026-12-09 (v1.1.0).
   - Démarrage : chemins complets au survol, entrées qui ne lancent rien masquées ;
   - Matériel : couverture en pastille de couleur, source et fiabilité au survol ;
   - diagnostic : les plantages de Vigie lui-même ne sont plus présentés comme un problème du PC.
+- v1.2.0 (après un second tour d'avis de deux autres modèles et une recherche sur les outils de migration) :
+  - page « Nouveau PC » : profil de ce PC (22 réglages Windows en liste blanche, plan d'alimentation, réglages de jeu,
+    préférences GPU, programmes coupés au démarrage, applications winget, réglages de Vigie), comparaison avec le PC
+    qui l'ouvre, application des réglages cochés, installation des applications cochées une par une, liste
+    « à faire vous-même » (applications par défaut, Wi-Fi, fichiers, pilotes, programmes hors catalogue) ;
+  - opérations `windows.setPreference` et `apps.install` (pilotes refusés, une transaction par application) ;
+  - Processus : recherche par nom, éditeur ou PID ; le changement de priorité vérifie que le numéro désigne toujours
+    le même programme, au moment d'appliquer comme au moment de défaire ; masque d'affinité borné aux cœurs présents ;
+  - Nettoyage : la vérification relit le dossier au lieu d'annoncer un succès sans contrôle.
+
+## En cours
+
+- Rien : v1.2.0 en publication.
 
 ## À vérifier (installation réelle, demande l'UAC)
 
 - Refus d'UAC sur une action d'administration.
-- Fonctionnement hors ligne (pas de mise à jour, DiskSpd indisponible proprement).
+- Fonctionnement hors ligne (pas de mise à jour, DiskSpd indisponible proprement, winget absent proprement).
 - Désinstallation : service supprimé, fichiers retirés, question sur les données.
-- Bouton « Installer la mise à jour » de l'app (à la prochaine publication après la 1.0.1).
-
- désactivé) au lieu d'une liste vide ;
-  - installateur : une fenêtre Vigie ouverte est fermée au lieu d'annuler l'installation.
-
-## En cours
-
-- Étape 11 : dépôt GitHub public `ethn924/Vigie`, publication v1.0.0 (installateur + SHA256SUMS.txt).
-
-## À vérifier (installation réelle, demande l'UAC)
-
-- Installation : service créé et démarré en LocalSystem, raccourcis Bureau et Démarrer, case PawnIO.
-- Service en LocalSystem : compteurs de fiabilité des disques et journal de démarrage lisibles.
-- Premier lancement sans droits administrateur ; action d'administration (UAC) ; refus d'UAC.
-- Fonctionnement hors ligne (pas de mise à jour, DiskSpd indisponible proprement).
-- Désinstallation : service supprimé, fichiers retirés, question sur les données.
-- Mise à jour depuis la v1.0.0 vers une version suivante (à faire à la prochaine publication).
+- Bouton « Installer la mise à jour » de l'app.
+- « Nouveau PC » sur un second PC réel : installation réelle d'applications par winget (testée en simulation seulement).
 
 ## Limites connues
 
@@ -70,7 +68,8 @@ Mis à jour : 2026-12-09 (v1.1.0).
 - Interface en anglais partielle (menus et termes communs) ; pages en français.
 - Exécutable d'un jeu Steam deviné (plus gros programme du dossier), marqué « probable ».
 - PresentMon exige l'UAC à chaque mesure d'images par seconde.
+- Certains réglages de la barre des tâches et de l'Explorateur n'apparaissent qu'à la prochaine ouverture de session.
 
 ## Prochaine action
 
-Dérouler le reste de la liste « À vérifier » (refus d'UAC, hors ligne, désinstallation), puis publier la version suivante.
+Essayer « Nouveau PC » de bout en bout sur un second PC, puis dérouler le reste de la liste « À vérifier ».

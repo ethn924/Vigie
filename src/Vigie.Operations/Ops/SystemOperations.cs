@@ -272,14 +272,28 @@ public sealed class TempCleanupOperation(ISystemContext context) : IOperation
 
     public Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) => Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?>()));
 
+    private IReadOnlyList<CleanupCandidate> _targeted = [];
+    private CleanupReport? _report;
+
     public Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
     {
         var (t, age) = Parse(r);
-        var report = context.Files.Delete(t, context.Files.Scan(t, age));
+        _targeted = context.Files.Scan(t, age);
+        var report = _report = context.Files.Delete(t, _targeted);
         return Task.FromResult(StepResult.Ok($"{report.Deleted} fichier(s) supprimé(s), {Units.Bytes(report.BytesFreed)} libérés, {report.Skipped} ignoré(s) (en cours d'utilisation)."));
     }
 
-    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct) => Task.FromResult(StepResult.Ok("Nettoyage terminé."));
+    /// <summary>Re-reads the folder: every targeted file is gone, except the ones reported as in use.</summary>
+    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct)
+    {
+        var (t, age) = Parse(r);
+        var targeted = _targeted.Select(c => c.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var left = context.Files.Scan(t, age).Count(c => targeted.Contains(c.Path));
+        var allowed = (_report?.Skipped ?? 0) + (_report?.Errors.Count ?? 0);
+        return Task.FromResult(left <= allowed
+            ? StepResult.Ok(left == 0 ? "Dossier relu : les fichiers visés sont supprimés." : $"Dossier relu : {left} fichier(s) en cours d'utilisation restent, comme annoncé.")
+            : StepResult.Fail($"Dossier relu : {left} fichier(s) annoncés supprimés sont encore là."));
+    }
 
     public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct) => Task.FromResult(StepResult.Fail("Suppression irréversible."));
 }
@@ -431,12 +445,9 @@ public sealed class ProcessTuningOperation(ISystemContext context) : IOperation
             return ValidationResult.Fail("Priorité invalide.");
         }
 
-        if (r.Get("priority") == nameof(ProcessPriority.High))
-        {
-            // Allowed, but never "real time": it can starve the system.
-        }
-
-        if (r.Get("affinity") is { } a && (!long.TryParse(a, out var mask) || mask <= 0 || mask >= (1L << Environment.ProcessorCount) << 1))
+        // "High" is the highest priority offered; never "real time", which can starve the system.
+        var allCores = Environment.ProcessorCount >= 63 ? long.MaxValue : (1L << Environment.ProcessorCount) - 1;
+        if (r.Get("affinity") is { } a && (!long.TryParse(a, NumberStyles.Integer, CultureInfo.InvariantCulture, out var mask) || mask <= 0 || mask > allCores))
         {
             return ValidationResult.Fail("Masque d'affinité invalide.");
         }
@@ -452,6 +463,10 @@ public sealed class ProcessTuningOperation(ISystemContext context) : IOperation
         if (name is null)
         {
             pre.Add("Le processus n'existe plus.");
+        }
+        else if (r.Get("name") is { } expected && !string.Equals(expected, name, StringComparison.OrdinalIgnoreCase))
+        {
+            pre.Add($"Ce numéro est maintenant celui de « {name} », pas de « {expected} » : rien n'est changé.");
         }
         else if (Vigie.Collectors.Machine.ProcessMonitor.CriticalNames.Contains(name))
         {
@@ -472,6 +487,7 @@ public sealed class ProcessTuningOperation(ISystemContext context) : IOperation
         return Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?>
         {
             ["pid"] = r.Get("pid"),
+            ["name"] = context.Processes.NameOf(pid),
             ["priority"] = context.Processes.GetPriority(pid)?.ToString(),
             ["affinity"] = context.Processes.GetAffinity(pid)?.ToString(CultureInfo.InvariantCulture),
         }));
@@ -480,6 +496,11 @@ public sealed class ProcessTuningOperation(ISystemContext context) : IOperation
     public Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
     {
         var pid = int.Parse(r.Get("pid")!);
+        if (r.Get("name") is { } expected && !string.Equals(context.Processes.NameOf(pid), expected, StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.FromResult(StepResult.Fail($"« {expected} » s'est fermé entre-temps : rien n'est changé."));
+        }
+
         if (r.Get("priority") is { } p)
         {
             context.Processes.SetPriority(pid, Enum.Parse<ProcessPriority>(p));
@@ -512,7 +533,8 @@ public sealed class ProcessTuningOperation(ISystemContext context) : IOperation
     public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct)
     {
         var pid = int.Parse(backup.Get("pid")!);
-        if (context.Processes.NameOf(pid) is null)
+        var now = context.Processes.NameOf(pid);
+        if (now is null || (backup.Get("name") is { } was && !string.Equals(now, was, StringComparison.OrdinalIgnoreCase)))
         {
             return Task.FromResult(StepResult.Ok("Le processus est terminé : rien à restaurer."));
         }
@@ -600,6 +622,101 @@ public sealed class ScheduledTaskOperation(ISystemContext context) : IOperation
     }
 }
 
+/// <summary>
+/// Installs one application from the winget community catalog, by its exact identifier, as the user would with
+/// « winget install ». Undo uninstalls it if it was not there before. Packages that are drivers are refused.
+/// </summary>
+public sealed partial class AppInstallOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "apps.install";
+
+    public string Id => OpId;
+
+    public string Title => "Installation d'une application";
+
+    /// <summary>Uninstalling gives the program back, not the settings or files it created in the meantime.</summary>
+    public Reversibility Reversibility => Reversibility.PartiallyReversible;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    /// <summary>winget runs as the user; an installer that needs administrator rights asks Windows itself.</summary>
+    public bool RequiresElevation(OperationRequest request) => false;
+
+    public static OperationRequest Request(string id, string name) => OperationRequest.Of(OpId, ("id", id), ("name", name));
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9\-_+]*(\.[A-Za-z0-9\-_+]+)+$")]
+    private static partial System.Text.RegularExpressions.Regex IdPattern();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?i)driver|pilote|chipset|firmware|bios|pawnio|(vdd|vud)$")]
+    private static partial System.Text.RegularExpressions.Regex DriverPattern();
+
+    public static bool IsValidId(string? id) => id is { Length: > 2 and <= 128 } && IdPattern().IsMatch(id);
+
+    /// <summary>Packages that are, or update, hardware drivers: Vigie never installs them.</summary>
+    public static bool IsDriverPackage(string id, string? name) => DriverPattern().IsMatch(id) || (name is not null && DriverPattern().IsMatch(name));
+
+    public ValidationResult Validate(OperationRequest r)
+    {
+        var id = r.Get("id");
+        if (!IsValidId(id))
+        {
+            return ValidationResult.Fail("Identifiant d'application invalide.");
+        }
+
+        return IsDriverPackage(id!, r.Get("name")) ? ValidationResult.Fail("Vigie n'installe pas de pilote.") : ValidationResult.Ok;
+    }
+
+    private string Label(OperationRequest r) => r.Get("name") is { Length: > 0 } n ? $"{n} ({r.Get("id")})" : r.Get("id")!;
+
+    public async Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        if (!context.Packages.IsAvailable)
+        {
+            return new Inspection(false, ["winget (Programme d'installation d'application) est absent : mettez-le à jour depuis le Microsoft Store."], "inconnu", Label(r), []);
+        }
+
+        var installed = await context.Packages.IsInstalledAsync(r.Get("id")!, ct).ConfigureAwait(false);
+        return new Inspection(true, ["winget présent"], installed ? "Installée" : "Absente", "Installée : " + Label(r),
+            ["Source : catalogue communautaire winget. En installant, vous acceptez la licence de l'application.", "Certains programmes demandent une autorisation administrateur pendant leur installation."], installed);
+    }
+
+    public async Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) =>
+        new(Id, new Dictionary<string, string?>
+        {
+            ["id"] = r.Get("id"),
+            ["wasInstalled"] = (await context.Packages.IsInstalledAsync(r.Get("id")!, ct).ConfigureAwait(false)) ? "true" : "false",
+        });
+
+    public async Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
+    {
+        var result = await context.Packages.InstallAsync(r.Get("id")!, progress, ct).ConfigureAwait(false);
+        return result.ExitCode == 0 ? StepResult.Ok($"{Label(r)} installée.") : StepResult.Fail($"Installation de {Label(r)} refusée : {result.Summary}");
+    }
+
+    public async Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct) =>
+        await context.Packages.IsInstalledAsync(r.Get("id")!, ct).ConfigureAwait(false)
+            ? StepResult.Ok("Application trouvée par winget après installation.")
+            : StepResult.Fail("winget ne trouve pas l'application après installation.");
+
+    public async Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct)
+    {
+        var id = backup.Get("id");
+        if (!IsValidId(id))
+        {
+            return StepResult.Fail("Sauvegarde illisible.");
+        }
+
+        if (backup.Get("wasInstalled") == "true")
+        {
+            return StepResult.Ok("L'application était déjà là avant : rien à retirer.");
+        }
+
+        var result = await context.Packages.UninstallAsync(id!, null, ct).ConfigureAwait(false);
+        var still = await context.Packages.IsInstalledAsync(id!, ct).ConfigureAwait(false);
+        return still ? StepResult.Fail($"Désinstallation de {id} refusée : {result.Summary}") : StepResult.Ok($"{id} désinstallée.");
+    }
+}
+
 public static class Catalog
 {
     /// <summary>The complete whitelist. Nothing else can run, in the app or in the elevated helper.</summary>
@@ -617,5 +734,7 @@ public static class Catalog
         .Register(FlushDnsOperation.OpId, c => new FlushDnsOperation(c))
         .Register(ProcessTuningOperation.OpId, c => new ProcessTuningOperation(c))
         .Register(ProcessStopOperation.OpId, c => new ProcessStopOperation(c))
-        .Register(ScheduledTaskOperation.OpId, c => new ScheduledTaskOperation(c));
+        .Register(ScheduledTaskOperation.OpId, c => new ScheduledTaskOperation(c))
+        .Register(WindowsPreferenceOperation.OpId, c => new WindowsPreferenceOperation(c))
+        .Register(AppInstallOperation.OpId, c => new AppInstallOperation(c));
 }

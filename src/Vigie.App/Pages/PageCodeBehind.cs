@@ -130,3 +130,12 @@ public partial class StoragePage : Page
         DataContext = new StorageViewModel();
     }
 }
+
+public partial class NewPcPage : Page
+{
+    public NewPcPage()
+    {
+        InitializeComponent();
+        DataContext = new NewPcViewModel();
+    }
+}

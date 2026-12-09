@@ -68,6 +68,7 @@ public abstract class RegistryValuesOperation(ISystemContext context) : IOperati
             }
         }
 
+        AfterWrite([.. Targets(request).Select(t => (t.Root, t.Key, t.Name))]);
         return Task.FromResult(StepResult.Ok(Describe(Targets(request).First().Value)));
     }
 
@@ -86,8 +87,14 @@ public abstract class RegistryValuesOperation(ISystemContext context) : IOperati
         return Task.FromResult(StepResult.Ok("Valeur relue conforme."));
     }
 
+    /// <summary>Called after values were written (change or undo), to make Windows show them.</summary>
+    protected virtual void AfterWrite(IReadOnlyList<(RegistryRoot Root, string Key, string Name)> written)
+    {
+    }
+
     public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct)
     {
+        var written = new List<(RegistryRoot, string, string)>();
         foreach (var (k, serialized) in backup.State)
         {
             var parts = k.Split('|', 3);
@@ -102,13 +109,16 @@ public abstract class RegistryValuesOperation(ISystemContext context) : IOperati
                 Context.Registry.Set(root, parts[1], parts[2], value);
             }
 
+            written.Add((root, parts[1], parts[2]));
             var reread = Context.Registry.Get(root, parts[1], parts[2]);
             if (value is null ? reread is not null : !value.SameAs(reread))
             {
+                AfterWrite(written);
                 return Task.FromResult(StepResult.Fail($"{parts[2]} n'a pas retrouvé sa valeur initiale."));
             }
         }
 
+        AfterWrite(written);
         return Task.FromResult(StepResult.Ok("Valeurs initiales restaurées."));
     }
 
@@ -285,4 +295,75 @@ public sealed class BackgroundRecordingOperation(ISystemContext context) : Regis
     }
 
     protected override string Describe(RegValue? value) => value?.Number == 1 ? "Activé" : "Désactivé";
+}
+
+/// <summary>
+/// One Windows setting from the fixed whitelist of <see cref="WindowsPreferences"/>, set to a state read on another PC
+/// (or the Windows default, by removing the value). Per-user values only.
+/// </summary>
+public sealed class WindowsPreferenceOperation(ISystemContext context) : RegistryValuesOperation(context)
+{
+    public const string OpId = "windows.setPreference";
+
+    public override string Id => OpId;
+
+    public override string Title => "Réglage de Windows";
+
+    public static OperationRequest Request(WindowsPreference preference, IReadOnlyList<RegValue?> state)
+    {
+        var parameters = new List<(string, string)> { ("pref", preference.Id) };
+        var values = WindowsPreferences.Serialize(state);
+        for (var i = 0; i < values.Count; i++)
+        {
+            parameters.Add(($"v{i}", values[i]));
+        }
+
+        return OperationRequest.Of(OpId, [.. parameters]);
+    }
+
+    private static WindowsPreference? Preference(OperationRequest r) => WindowsPreferences.Find(r.Get("pref"));
+
+    private static IReadOnlyList<RegValue?>? State(OperationRequest r) =>
+        Preference(r) is { } p ? WindowsPreferences.Parse(p, [.. Enumerable.Range(0, p.Targets.Count).Select(i => r.Get($"v{i}") ?? string.Empty)]) : null;
+
+    public override ValidationResult Validate(OperationRequest r)
+    {
+        if (Preference(r) is null)
+        {
+            return ValidationResult.Fail("Réglage hors liste autorisée.");
+        }
+
+        return State(r) is null ? ValidationResult.Fail("Valeur refusée pour ce réglage.") : ValidationResult.Ok;
+    }
+
+    protected override IReadOnlyList<(RegistryRoot, string, string, RegValue?)> Targets(OperationRequest r)
+    {
+        var p = Preference(r)!;
+        var state = State(r)!;
+        return [.. p.Targets.Zip(state).Select(x => (x.First.Root, x.First.Key, x.First.Name, x.Second))];
+    }
+
+    public override Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        var p = Preference(r)!;
+        var target = State(r)!;
+        var current = p.Read(Context.Registry);
+        return Task.FromResult(new Inspection(true, ["Réglage par utilisateur, sans droits administrateur"], $"{p.Label} : {p.Describe(current)}", $"{p.Label} : {p.Describe(target)}",
+            p.Area == DesktopArea.Explorer ? ["Certains réglages de la barre des tâches et de l'Explorateur n'apparaissent qu'à la prochaine ouverture de session."] : [],
+            WindowsPreference.Same(current, target)));
+    }
+
+    protected override string Describe(RegValue? value) => value is null ? WindowsPreference.DefaultLabel : RegValue.Serialize(value);
+
+    protected override void AfterWrite(IReadOnlyList<(RegistryRoot Root, string Key, string Name)> written)
+    {
+        var areas = WindowsPreferences.All
+            .Where(p => p.Targets.Any(t => written.Any(w => w.Root == t.Root && string.Equals(w.Key, t.Key, StringComparison.OrdinalIgnoreCase) && w.Name == t.Name)))
+            .Select(p => p.Area)
+            .Distinct();
+        foreach (var area in areas)
+        {
+            Context.Desktop.Refresh(area);
+        }
+    }
 }

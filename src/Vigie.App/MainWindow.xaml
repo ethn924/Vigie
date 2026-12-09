@@ -1,4 +1,4 @@
-﻿<ui:FluentWindow
+<ui:FluentWindow
     x:Class="Vigie.App.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -39,6 +39,9 @@
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="{l:Loc Nav_Optimize}" TargetPageType="{x:Type p:OptimizePage}">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Rocket24" /></ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="{l:Loc Nav_NewPc}" TargetPageType="{x:Type p:NewPcPage}">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="ArrowSwap24" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItemHeader Text="{l:Loc Nav_GroupPerformance}" />
                 <ui:NavigationViewItem Content="{l:Loc Nav_Processes}" TargetPageType="{x:Type p:ProcessesPage}">
