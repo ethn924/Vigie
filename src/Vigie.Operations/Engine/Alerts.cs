@@ -14,6 +14,7 @@ public enum AlertTarget
     Storage,
     Maintenance,
     Optimize,
+    Updates,
 }
 
 /// <param name="Key">Same key, same problem: it is announced again only after its cooldown.</param>

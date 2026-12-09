@@ -74,3 +74,15 @@ Objectif du mainteneur : retrouver ses réglages sur un PC neuf avec Vigie seule
   partagés (runtimes Visual C++, .NET, WebView2, Edge…) ni les pilotes ; défaire réinstalle depuis winget.
 - Bridage : compteur Windows « % Performance Limit » ; signalé seulement sous charge (au repos, une limite est le plan
   d'alimentation qui économise).
+
+## 2026-12-09 — v1.5.0 : refonte v2, mises à jour, hibernation
+
+- Chiffres en Bahnschrift (police DIN livrée avec Windows) : aspect d'instrument sans télécharger de police ; le texte
+  reste en Segoe UI Variable. Aucune police tierce embarquée.
+- Un style implicite sans `BasedOn` remplace tout le gabarit WPF UI : c'est ce qui masquait les titres de groupe du
+  menu. Règle : tout style implicite sur un contrôle WPF UI part de son style par défaut.
+- Marque dans la barre de titre plutôt qu'en tête du menu : le menu tient en entier à la taille par défaut.
+- Mises à jour : `winget upgrade` lu par la droite de chaque ligne (indépendant de la langue et des largeurs) ; fins de
+  ligne Windows gérées. Chaque application est une transaction à part, pour qu'un échec n'en défasse pas d'autres.
+  Défaire réinstalle la version exacte d'avant ; une version seulement bornée (« < 14.1 ») n'est jamais devinée.
+- Hibernation : proposée avec ses vrais effets (démarrage rapide et veille hybride coupés, déconseillé sur portable).

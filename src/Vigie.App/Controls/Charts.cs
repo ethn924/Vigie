@@ -151,7 +151,13 @@ public sealed class ScoreGauge : FrameworkElement
 
         var center = new Point(ActualWidth / 2, ActualHeight / 2);
         var r = (size - Thickness) / 2;
-        var track = new Pen(new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)), Thickness);
+        var dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+
+        // A faint lit disc inside the ring, then the track.
+        var disc = new RadialGradientBrush(Color.FromArgb(22, 255, 255, 255), Color.FromArgb(0, 255, 255, 255));
+        disc.Freeze();
+        dc.DrawEllipse(disc, null, center, r - Thickness / 2, r - Thickness / 2);
+        var track = new Pen(new SolidColorBrush(Color.FromArgb(34, 255, 255, 255)), Thickness);
         dc.DrawEllipse(null, track, center, r, r);
 
         if (Score is { } s)
@@ -168,12 +174,37 @@ public sealed class ScoreGauge : FrameworkElement
             }
 
             geo.Freeze();
-            dc.DrawGeometry(null, new Pen(Brush, Thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, geo);
+            var color = Brush is SolidColorBrush solid ? solid.Color : Color.FromRgb(0x2B, 0xC4, 0x8A);
+
+            // Glow: the same arc, wider and transparent, under the stroke (no bitmap effect, so text stays sharp).
+            var glow = new SolidColorBrush(Color.FromArgb(46, color.R, color.G, color.B));
+            dc.DrawGeometry(null, new Pen(glow, Thickness * 2.4) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, geo);
+
+            // Stroke: a lighter tint at the start of the arc into the full status colour at its end.
+            var stroke = new LinearGradientBrush(Lighten(color, 0.45), color, new Point(0.5, 0), new Point(0.5, 1));
+            stroke.Freeze();
+            dc.DrawGeometry(null, new Pen(stroke, Thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, geo);
         }
 
+        var primary = (Brush)(TryFindResource("TextFillColorPrimaryBrush") ?? Brushes.White);
+        var figures = new Typeface(new FontFamily("Bahnschrift, Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         var text = new FormattedText(Score?.ToString(CultureInfo.InvariantCulture) ?? "—", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(new FontFamily("Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
-            size * 0.3, (Brush)(TryFindResource("TextFillColorPrimaryBrush") ?? Brushes.White), VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            figures, size * 0.32, primary, dip);
+
+        // Large dials say what the figure is out of; small ones have no room for it.
+        if (size >= 100 && Score is not null)
+        {
+            var outOf = new FormattedText("/ 100", CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, figures, size * 0.1,
+                (Brush)(TryFindResource("TextFillColorTertiaryBrush") ?? Brushes.Gray), dip);
+            var top = center.Y - (text.Height + outOf.Height) / 2 + size * 0.02;
+            dc.DrawText(text, new Point(center.X - text.Width / 2, top));
+            dc.DrawText(outOf, new Point(center.X - outOf.Width / 2, top + text.Height - size * 0.04));
+            return;
+        }
+
         dc.DrawText(text, new Point(center.X - text.Width / 2, center.Y - text.Height / 2));
     }
+
+    private static Color Lighten(Color c, double amount) =>
+        Color.FromRgb((byte)(c.R + (255 - c.R) * amount), (byte)(c.G + (255 - c.G) * amount), (byte)(c.B + (255 - c.B) * amount));
 }

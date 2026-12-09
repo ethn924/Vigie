@@ -185,9 +185,28 @@ public sealed class AlertService : IDisposable
         var hidden = s.DismissedRecommendations.ToHashSet(StringComparer.Ordinal);
         var safe = result.Recommendations.Count(r => r.Class == RecommendationClass.Safe && r.Actionable && !hidden.Contains(r.Id));
         var review = result.Recommendations.Count(r => r.Class is RecommendationClass.Moderate or RecommendationClass.Advanced && !hidden.Contains(r.Id));
+        // Applications with a newer version in the winget catalog (drivers aside: Vigie never updates them).
+        var updates = 0;
+        if (_app.System.Packages.IsAvailable)
+        {
+            try
+            {
+                updates = (await _app.System.Packages.UpdatesAsync(CancellationToken.None)).Count(u => !Vigie.Operations.Ops.AppInstallOperation.IsDriverPackage(u.Id, u.Name));
+            }
+            catch (InvalidOperationException ex)
+            {
+                App.Log("Bilan : mises à jour", ex);
+            }
+        }
+
+        var apps = updates > 0 ? $" {updates} application(s) ont aussi une mise à jour." : string.Empty;
         if (safe + review > 0)
         {
-            _tray.Notify("Bilan de la semaine", $"{safe} correction(s) sûre(s) prête(s), {review} suggestion(s) à examiner. Cliquez pour ouvrir Optimiser : rien n'est changé sans votre accord.", AlertTarget.Optimize, warning: false);
+            _tray.Notify("Bilan de la semaine", $"{safe} correction(s) sûre(s) prête(s), {review} suggestion(s) à examiner.{apps} Cliquez pour ouvrir Optimiser : rien n'est changé sans votre accord.", AlertTarget.Optimize, warning: false);
+        }
+        else if (updates > 0)
+        {
+            _tray.Notify("Bilan de la semaine", $"{updates} application(s) ont une version plus récente. Cliquez pour les voir : rien n'est installé sans votre accord.", AlertTarget.Updates, warning: false);
         }
     }
 

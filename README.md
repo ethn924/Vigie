@@ -47,8 +47,10 @@ il se désinstalle à part.
 - **Démarrage et applications** : programmes au démarrage (désactivables, réactivables), services tiers, applications
   installées avec désinstallation par winget (composants partagés et pilotes refusés ; défaire = réinstaller), suites
   « d'optimisation » qui se contredisent.
-- **Espace disque** : remplissage de chaque disque, poids de chaque dossier, plus gros fichiers, ouverture dans
+- **Espace disque** : fichier d'hibernation récupérable sur un PC fixe (souvent plus de 10 Go), remplissage de chaque disque, poids de chaque dossier, plus gros fichiers, ouverture dans
   l'Explorateur. Lecture seule : Vigie mesure, vous décidez quoi supprimer.
+- **Mises à jour** : toutes les applications à jour depuis un seul endroit (winget), une par une ou en un clic,
+  chacune réversible vers sa version d'avant ; les pilotes restent à part.
 - **Jeu** : Mode Jeu, planification GPU matérielle, enregistrement en arrière-plan, préférence GPU par jeu.
 - **Réseau** : latence, gigue et pertes vers la box et Internet, temps de réponse DNS.
 - **Maintenance** : TRIM des SSD, défragmentation des disques durs seulement, santé SMART, SFC, DISM, CHKDSK, nettoyage

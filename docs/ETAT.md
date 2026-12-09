@@ -1,6 +1,6 @@
 # État du projet
 
-Mis à jour : 2026-12-09 (v1.4.0).
+Mis à jour : 2026-12-09 (v1.5.0).
 
 ## Fait et testé
 
@@ -56,10 +56,15 @@ Mis à jour : 2026-12-09 (v1.4.0).
 - v1.4.0 : refonte visuelle (fond propre, surfaces, typographie, transitions, courbes, tuiles avec icônes, menu
   aligné) ; processeur bridé sous charge (tableau de bord et alerte) ; désinstallation par winget depuis la liste des
   applications (`apps.uninstall`) ; bilan automatique hebdomadaire quand le PC est calme.
+- v1.5.0 : refonte visuelle v2 (fond à trois lueurs, surfaces en verre, chiffres en Bahnschrift, jauges en dégradé
+  avec halo, marque dans la barre de titre, titres de groupe du menu visibles à nouveau) ; page **Mises à jour**
+  (`apps.upgrade` : tout ou une par une, chacune indépendante, défaire réinstalle la version d'avant ; pilotes à part) ;
+  fichier d'hibernation récupérable depuis Espace disque (`power.setHibernation`, administrateur, réversible) ; durée
+  d'allumage et redémarrage en attente sur le tableau de bord ; mises à jour comptées dans le bilan hebdomadaire.
 
 ## En cours
 
-- Rien : v1.4.0 en publication.
+- Rien : v1.5.0 en publication.
 
 ## À vérifier (installation réelle, demande l'UAC)
 
@@ -67,6 +72,8 @@ Mis à jour : 2026-12-09 (v1.4.0).
 - Fonctionnement hors ligne (pas de mise à jour, DiskSpd indisponible proprement, winget absent proprement).
 - Désinstallation : service supprimé, fichiers retirés, question sur les données.
 - Bouton « Installer la mise à jour » de l'app.
+- Mise à jour réelle d'une application par winget, et retour à la version d'avant (testés en simulation seulement).
+- Hibernation réellement coupée puis réactivée (testée en simulation seulement).
 - Notification réellement affichée par Windows (lancement réduit vérifié sans écran : processus actif, aucune erreur).
 - « Nouveau PC » sur un second PC réel : installation réelle d'applications par winget (testée en simulation seulement).
 

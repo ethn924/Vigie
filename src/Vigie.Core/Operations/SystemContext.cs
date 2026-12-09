@@ -126,6 +126,15 @@ public interface IPowerPlans
     Guid GetActive();
 
     void SetActive(Guid id);
+
+    /// <summary>Whether hibernation (and its hiberfil.sys file) is on, or null when Windows does not say.</summary>
+    bool? HibernationEnabled => null;
+
+    /// <summary>Size of hiberfil.sys at the root of the system drive, or null when absent or unreadable.</summary>
+    long? HibernationFileBytes => null;
+
+    /// <summary>Turns hibernation on or off as « powercfg /hibernate » does (administrator rights).</summary>
+    Task<StepResult> SetHibernationAsync(bool enabled, CancellationToken ct) => Task.FromResult(StepResult.Fail("Réglage de l'hibernation indisponible."));
 }
 
 public enum VolumeOptimization
@@ -257,7 +266,22 @@ public interface IPackageManager
     Task<ToolRunResult> InstallAsync(string id, IProgress<string>? progress, CancellationToken ct);
 
     Task<ToolRunResult> UninstallAsync(string id, IProgress<string>? progress, CancellationToken ct);
+
+    /// <summary>Newer versions the winget catalog offers for installed programs (exact versions only, as « winget upgrade »).</summary>
+    Task<IReadOnlyList<PackageUpdate>> UpdatesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<PackageUpdate>>([]);
+
+    /// <summary>Installed version of one exact identifier as winget reports it, or null when winget does not find it.</summary>
+    Task<string?> InstalledVersionAsync(string id, CancellationToken ct) => Task.FromResult<string?>(null);
+
+    /// <summary>Updates one exact identifier to the catalog's latest version.</summary>
+    Task<ToolRunResult> UpgradeAsync(string id, IProgress<string>? progress, CancellationToken ct) => throw new InvalidOperationException("winget est absent.");
+
+    /// <summary>Installs one exact version over the current one (used to go back after an update).</summary>
+    Task<ToolRunResult> InstallVersionAsync(string id, string version, IProgress<string>? progress, CancellationToken ct) => throw new InvalidOperationException("winget est absent.");
 }
+
+/// <summary>One available update: installed version (may start with « &lt; » when only a bound is known) and the newer one.</summary>
+public sealed record PackageUpdate(string Id, string Name, string Installed, string Available);
 
 public sealed class UnavailablePackages : IPackageManager
 {

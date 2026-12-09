@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
@@ -12,8 +12,10 @@
   </data>
   <data name="Nav_Processes" xml:space="preserve"><value>Processes</value></data>
   <data name="Nav_Storage" xml:space="preserve"><value>Disk space</value></data>
+  <data name="Nav_Updates" xml:space="preserve"><value>Updates</value></data>
+  <data name="App_Kind" xml:space="preserve"><value>PC optimizer</value></data>
   <data name="Nav_GroupPerformance" xml:space="preserve"><value>Performance</value></data>
-  <data name="Nav_GroupStorage" xml:space="preserve"><value>Storage</value></data>
+  <data name="Nav_GroupStorage" xml:space="preserve"><value>Upkeep</value></data>
   <data name="Nav_GroupSystem" xml:space="preserve"><value>System</value></data>
   <data name="Nav_Coverage" xml:space="preserve"><value>Data reliability</value></data>
   <data name="Nav_Diagnostics" xml:space="preserve"><value>Diagnostics</value></data>

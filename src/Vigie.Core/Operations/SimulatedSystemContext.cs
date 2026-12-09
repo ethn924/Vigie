@@ -140,6 +140,19 @@ public sealed class SimulatedSystemContext : ISystemContext
             _active = id;
             record($"Plan d'alimentation actif → {id}");
         }
+
+        private bool? _hibernation;
+
+        public bool? HibernationEnabled => _hibernation ?? real.HibernationEnabled;
+
+        public long? HibernationFileBytes => _hibernation == false ? null : real.HibernationFileBytes;
+
+        public Task<StepResult> SetHibernationAsync(bool enabled, CancellationToken ct)
+        {
+            _hibernation = enabled;
+            record($"powercfg /hibernate {(enabled ? "on" : "off")}");
+            return Task.FromResult(StepResult.Ok($"[Simulation] Hibernation {(enabled ? "activée" : "désactivée")}."));
+        }
     }
 
     private sealed class SimVolumes(IVolumeMaintenance real, Action<string> record) : IVolumeMaintenance
@@ -287,6 +300,27 @@ public sealed class SimulatedSystemContext : ISystemContext
             _installed[id] = false;
             record($"winget uninstall --id {id} --exact");
             return Task.FromResult(new ToolRunResult(0, $"[Simulation] {id} serait désinstallée.", string.Empty, true));
+        }
+
+        private readonly ConcurrentDictionary<string, string> _versions = new(StringComparer.OrdinalIgnoreCase);
+
+        public Task<IReadOnlyList<PackageUpdate>> UpdatesAsync(CancellationToken ct) => real.UpdatesAsync(ct);
+
+        public async Task<string?> InstalledVersionAsync(string id, CancellationToken ct) =>
+            _versions.TryGetValue(id, out var v) ? v : await real.InstalledVersionAsync(id, ct).ConfigureAwait(false);
+
+        public Task<ToolRunResult> UpgradeAsync(string id, IProgress<string>? progress, CancellationToken ct)
+        {
+            _versions[id] = "[simulation] dernière version";
+            record($"winget upgrade --id {id} --exact");
+            return Task.FromResult(new ToolRunResult(0, $"[Simulation] {id} serait mise à jour.", string.Empty, true));
+        }
+
+        public Task<ToolRunResult> InstallVersionAsync(string id, string version, IProgress<string>? progress, CancellationToken ct)
+        {
+            _versions[id] = version;
+            record($"winget install --id {id} --exact --version {version} --force");
+            return Task.FromResult(new ToolRunResult(0, $"[Simulation] {id} {version} serait réinstallée.", string.Empty, true));
         }
     }
 }

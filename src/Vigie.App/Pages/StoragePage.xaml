@@ -73,6 +73,24 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            <Border Style="{StaticResource Card}" Visibility="{Binding HibernationKnown, Converter={StaticResource BoolToVisibility}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="40" Height="40" VerticalAlignment="Center" Background="#2614B8A6" CornerRadius="12">
+                        <ui:SymbolIcon FontSize="20" Foreground="{StaticResource VigieAccentBrush}" Symbol="WeatherMoon24" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="14,0,16,0" VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" Style="{StaticResource Body}" Text="{Binding HibernationTitle}" />
+                        <TextBlock Style="{StaticResource Caption}" Text="{Binding HibernationText}" />
+                    </StackPanel>
+                    <ui:Button Grid.Column="2" VerticalAlignment="Center" Appearance="Secondary" Command="{Binding ToggleHibernationCommand}" Content="{Binding HibernationAction}" />
+                </Grid>
+            </Border>
+
             <Border Style="{StaticResource HeroCard}">
                 <Grid>
                     <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">

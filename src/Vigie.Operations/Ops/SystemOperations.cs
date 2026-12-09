@@ -2,6 +2,7 @@ using System.Globalization;
 using Vigie.Collectors;
 using Vigie.Core.Model;
 using Vigie.Core.Operations;
+using Vigie.Operations.Platform;
 
 namespace Vigie.Operations.Ops;
 
@@ -808,6 +809,173 @@ public sealed partial class AppUninstallOperation(ISystemContext context) : IOpe
     }
 }
 
+/// <summary>
+/// Updates one application known to winget to the catalog's latest version, through its own installer. Undo installs
+/// back the exact version that was there before, when winget knows it and the catalog still offers it.
+/// </summary>
+public sealed class AppUpgradeOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "apps.upgrade";
+
+    public string Id => OpId;
+
+    public string Title => "Mise à jour d'une application";
+
+    /// <summary>The previous version can be put back, not the settings a newer version may have converted.</summary>
+    public Reversibility Reversibility => Reversibility.PartiallyReversible;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    /// <summary>winget runs as the user; an installer that needs administrator rights asks Windows itself.</summary>
+    public bool RequiresElevation(OperationRequest request) => false;
+
+    /// <param name="from">Installed version as « winget upgrade » listed it, checked again before and after.</param>
+    public static OperationRequest Request(string id, string name, string from, string to) =>
+        OperationRequest.Of(OpId, ("id", id), ("name", name), ("from", from), ("to", to));
+
+    public ValidationResult Validate(OperationRequest r)
+    {
+        var id = r.Get("id");
+        if (!AppInstallOperation.IsValidId(id))
+        {
+            return ValidationResult.Fail("Identifiant d'application invalide.");
+        }
+
+        return AppInstallOperation.IsDriverPackage(id!, r.Get("name"))
+            ? ValidationResult.Fail("Pilote ou outil de pilotes : Vigie ne le met pas à jour, passez par le site du fabricant.")
+            : ValidationResult.Ok;
+    }
+
+    private static string Label(OperationRequest r) => r.Get("name") is { Length: > 0 } n ? n : r.Get("id")!;
+
+    public async Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        if (!context.Packages.IsAvailable)
+        {
+            return new Inspection(false, ["winget (Programme d'installation d'application) est absent."], "inconnu", $"{Label(r)} à jour", []);
+        }
+
+        var current = await context.Packages.InstalledVersionAsync(r.Get("id")!, ct).ConfigureAwait(false);
+        var exact = WingetText.IsExactVersion(current);
+        return new Inspection(current is not null, current is null ? ["winget ne trouve pas l'application."] : ["winget présent"],
+            current is null ? "absente" : $"{Label(r)} {current}", $"{Label(r)} {r.Get("to") ?? "dernière version"}",
+            ["Fermez l'application avant : son programme d'installation peut refuser de la remplacer pendant qu'elle tourne.",
+             exact ? $"Défaire réinstalle la version {current} si le catalogue winget la propose encore." : "Version actuelle inconnue de winget : pas de retour automatique possible."],
+            false);
+    }
+
+    public async Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) =>
+        new(Id, new Dictionary<string, string?>
+        {
+            ["id"] = r.Get("id"),
+            ["version"] = await context.Packages.InstalledVersionAsync(r.Get("id")!, ct).ConfigureAwait(false),
+        });
+
+    public async Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
+    {
+        var result = await context.Packages.UpgradeAsync(r.Get("id")!, progress, ct).ConfigureAwait(false);
+        return result.ExitCode == 0 ? StepResult.Ok($"{Label(r)} mise à jour.") : StepResult.Fail($"Mise à jour de {Label(r)} refusée : {result.Summary}");
+    }
+
+    public async Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct)
+    {
+        var now = await context.Packages.InstalledVersionAsync(r.Get("id")!, ct).ConfigureAwait(false);
+        return now is null ? StepResult.Fail("winget ne trouve plus l'application après la mise à jour.")
+            : string.Equals(now, r.Get("from"), StringComparison.OrdinalIgnoreCase) ? StepResult.Fail($"La version n'a pas changé ({now}).")
+            : StepResult.Ok($"Version installée : {now}.");
+    }
+
+    public async Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct)
+    {
+        var id = backup.Get("id");
+        var version = backup.Get("version");
+        if (!AppInstallOperation.IsValidId(id))
+        {
+            return StepResult.Fail("Sauvegarde illisible.");
+        }
+
+        if (!WingetText.IsExactVersion(version))
+        {
+            return StepResult.Fail($"Version précédente de {id} inconnue : retour impossible, réinstallez-la depuis le site de l'éditeur si besoin.");
+        }
+
+        var result = await context.Packages.InstallVersionAsync(id!, version!, null, ct).ConfigureAwait(false);
+        var now = await context.Packages.InstalledVersionAsync(id!, ct).ConfigureAwait(false);
+        return string.Equals(now, version, StringComparison.OrdinalIgnoreCase)
+            ? StepResult.Ok($"{id} revenue en version {version}.")
+            : StepResult.Fail($"Retour de {id} en version {version} refusé : {result.Summary}");
+    }
+}
+
+/// <summary>
+/// Turns hibernation off (or back on) as « powercfg /hibernate » does. Off deletes hiberfil.sys, which Windows sizes at
+/// about 40 % of the memory; it also turns off fast startup and hybrid sleep, which the inspection says plainly.
+/// </summary>
+public sealed class HibernationOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "power.setHibernation";
+
+    public string Id => OpId;
+
+    public string Title => "Hibernation et fichier hiberfil.sys";
+
+    public Reversibility Reversibility => Reversibility.Reversible;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    public bool RequiresElevation(OperationRequest request) => true;
+
+    public static OperationRequest Request(bool enabled) => OperationRequest.Of(OpId, ("enabled", enabled ? "true" : "false"));
+
+    private static bool? Target(OperationRequest r) => r.Get("enabled") switch { "true" => true, "false" => false, _ => null };
+
+    public ValidationResult Validate(OperationRequest r) => Target(r) is null ? ValidationResult.Fail("Paramètre enabled invalide.") : ValidationResult.Ok;
+
+    public static string Gigabytes(long bytes) => (bytes / 1e9).ToString("0.0", CultureInfo.GetCultureInfo("fr-FR")) + " Go";
+
+    public Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        var on = context.Power.HibernationEnabled;
+        var target = Target(r)!.Value;
+        if (on is null)
+        {
+            return Task.FromResult(new Inspection(false, ["Windows n'indique pas l'état de l'hibernation."], "inconnu", target ? "Hibernation activée" : "Hibernation désactivée", []));
+        }
+
+        var size = context.Power.HibernationFileBytes;
+        var current = on.Value ? "Hibernation activée" + (size is { } b ? $" (hiberfil.sys : {Gigabytes(b)})" : string.Empty) : "Hibernation désactivée";
+        IReadOnlyList<string> notes = target
+            ? ["Windows recrée hiberfil.sys (environ 40 % de la mémoire) et rétablit le démarrage rapide et la veille hybride."]
+            : [(size is { } s ? $"Libère {Gigabytes(s)} sur le disque système." : "Supprime hiberfil.sys du disque système."),
+               "Coupe aussi le démarrage rapide : un arrêt devient un vrai arrêt, le démarrage à froid prend quelques secondes de plus.",
+               "Coupe la veille hybride : une coupure de courant pendant la veille fait perdre le travail non enregistré.",
+               "Déconseillé sur un portable : l'hibernation le protège quand la batterie est presque vide."];
+        return Task.FromResult(new Inspection(true, ["Droits administrateur (demandés à l'application)"], current, target ? "Hibernation activée" : "Hibernation désactivée", notes, on.Value == target));
+    }
+
+    public Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) =>
+        Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?> { ["enabled"] = context.Power.HibernationEnabled is { } on ? (on ? "true" : "false") : null }));
+
+    public Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct) => context.Power.SetHibernationAsync(Target(r)!.Value, ct);
+
+    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct) =>
+        Task.FromResult(context.Power.HibernationEnabled == Target(r)
+            ? StepResult.Ok(Target(r)!.Value ? "Hibernation activée (registre)." : "Hibernation désactivée (registre).")
+            : StepResult.Fail("L'état de l'hibernation n'a pas changé."));
+
+    public async Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct)
+    {
+        if (backup.Get("enabled") is not ("true" or "false") || backup.Get("enabled") is not { } previous)
+        {
+            return StepResult.Fail("État précédent inconnu : rien à remettre.");
+        }
+
+        var want = previous == "true";
+        var result = await context.Power.SetHibernationAsync(want, ct).ConfigureAwait(false);
+        return result.Success && context.Power.HibernationEnabled == want ? StepResult.Ok(want ? "Hibernation réactivée." : "Hibernation désactivée de nouveau.") : result;
+    }
+}
+
 public static class Catalog
 {
     /// <summary>The complete whitelist. Nothing else can run, in the app or in the elevated helper.</summary>
@@ -829,5 +997,7 @@ public static class Catalog
         .Register(WindowsPreferenceOperation.OpId, c => new WindowsPreferenceOperation(c))
         .Register(AppInstallOperation.OpId, c => new AppInstallOperation(c))
         .Register(VigieAutostartOperation.OpId, c => new VigieAutostartOperation(c))
-        .Register(AppUninstallOperation.OpId, c => new AppUninstallOperation(c));
+        .Register(AppUninstallOperation.OpId, c => new AppUninstallOperation(c))
+        .Register(AppUpgradeOperation.OpId, c => new AppUpgradeOperation(c))
+        .Register(HibernationOperation.OpId, c => new HibernationOperation(c));
 }

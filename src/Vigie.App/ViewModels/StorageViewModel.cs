@@ -3,8 +3,10 @@ using System.Diagnostics;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Vigie.App.Services;
 using Vigie.Collectors;
 using Vigie.Collectors.Machine;
+using Vigie.Operations.Ops;
 
 namespace Vigie.App.ViewModels;
 
@@ -34,6 +36,66 @@ public partial class StorageViewModel : ObservableObject
             var used = d.TotalSize - d.TotalFreeSpace;
             Drives.Add(new DriveView(d.RootDirectory.FullName, $"{d.Name.TrimEnd('\\')} {d.VolumeLabel}".Trim(), d.TotalSize > 0 ? 100.0 * used / d.TotalSize : 0,
                 $"{Units.Bytes(d.TotalFreeSpace)} libres sur {Units.Bytes(d.TotalSize)}"));
+        }
+
+        LoadHibernation();
+    }
+
+    // ---------------------------------------------------------------- hibernation file
+
+    [ObservableProperty]
+    private bool _hibernationKnown;
+
+    [ObservableProperty]
+    private string _hibernationTitle = string.Empty;
+
+    [ObservableProperty]
+    private string _hibernationText = string.Empty;
+
+    [ObservableProperty]
+    private string _hibernationAction = string.Empty;
+
+    private bool _hibernationOn;
+
+    /// <summary>State from the registry (Power\HibernateEnabled) and the size of hiberfil.sys; nothing shown when Windows does not say.</summary>
+    private void LoadHibernation()
+    {
+        var power = AppServices.Current.System.Power;
+        if (power.HibernationEnabled is not { } on)
+        {
+            HibernationKnown = false;
+            return;
+        }
+
+        _hibernationOn = on;
+        HibernationKnown = true;
+        var laptop = !System.Windows.Forms.SystemInformation.PowerStatus.BatteryChargeStatus.HasFlag(System.Windows.Forms.BatteryChargeStatus.NoSystemBattery);
+        if (on)
+        {
+            var size = power.HibernationFileBytes;
+            HibernationTitle = size is { } b ? $"Fichier d'hibernation : {Units.Bytes(b)}" : "Hibernation activée";
+            HibernationText = (laptop
+                ? "Portable détecté : gardez l'hibernation, elle protège votre travail quand la batterie est presque vide. "
+                : "Sur un PC fixe, ce fichier ne sert qu'au démarrage rapide et à la veille hybride. ") +
+                "Désactiver supprime hiberfil.sys ; réactivable d'un clic. Source : registre Power\\HibernateEnabled et taille de hiberfil.sys.";
+            HibernationAction = size is { } s ? $"Récupérer {Units.Bytes(s)}" : "Désactiver l'hibernation";
+        }
+        else
+        {
+            HibernationTitle = "Hibernation désactivée";
+            HibernationText = "Aucun fichier hiberfil.sys : le démarrage rapide et la veille hybride sont coupés. Source : registre Power\\HibernateEnabled.";
+            HibernationAction = "Réactiver l'hibernation";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleHibernationAsync()
+    {
+        var request = HibernationOperation.Request(!_hibernationOn);
+        var outcome = await Dialogs.RunWithConfirmationAsync(_hibernationOn ? "Désactiver l'hibernation" : "Réactiver l'hibernation", [request], AppServices.Current.Settings.SimulationByDefault);
+        if (outcome is { Success: true } && !outcome.Transactions.Any(t => t.Simulated))
+        {
+            LoadHibernation();
         }
     }
 

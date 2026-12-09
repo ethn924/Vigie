@@ -169,6 +169,39 @@ internal sealed partial class RealPower : IPowerPlans
     [LibraryImport("powrprof.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial uint PowerSetActiveScheme(IntPtr userRootPowerKey, ref Guid schemeGuid);
+
+    public bool? HibernationEnabled
+    {
+        get
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Power");
+            return key?.GetValue("HibernateEnabled") is int v ? v != 0 : null;
+        }
+    }
+
+    public long? HibernationFileBytes
+    {
+        get
+        {
+            try
+            {
+                // hiberfil.sys is hidden and system: the default enumeration would skip it.
+                var root = System.IO.Path.GetPathRoot(Environment.SystemDirectory)!;
+                return new DirectoryInfo(root).EnumerateFiles("hiberfil.sys", new System.IO.EnumerationOptions { AttributesToSkip = 0 }).FirstOrDefault()?.Length;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+    }
+
+    public async Task<StepResult> SetHibernationAsync(bool enabled, CancellationToken ct)
+    {
+        var (code, output) = await SystemTool.RunAsync("powercfg.exe", ["/hibernate", enabled ? "on" : "off"], null, null, ct).ConfigureAwait(false);
+        return code == 0 ? StepResult.Ok(enabled ? "Hibernation activée." : "Hibernation désactivée.")
+            : StepResult.Fail("powercfg a refusé : " + (output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? $"code {code}"));
+    }
 }
 
 /// <summary>Runs only fixed System32 tools with fixed argument shapes.</summary>
@@ -607,6 +640,33 @@ internal sealed class RealPackages : IPackageManager
     public async Task<ToolRunResult> UninstallAsync(string id, IProgress<string>? progress, CancellationToken ct)
     {
         var (code, output) = await Run(["uninstall", "--id", id, "--exact", "--source", "winget", "--silent", "--disable-interactivity"], progress, ct).ConfigureAwait(false);
+        return new ToolRunResult(code, LastLine(output), output, false);
+    }
+
+    public async Task<IReadOnlyList<PackageUpdate>> UpdatesAsync(CancellationToken ct)
+    {
+        var (code, output) = await Run(["upgrade", "--source", "winget", "--disable-interactivity"], null, ct).ConfigureAwait(false);
+        var updates = WingetText.Updates(output);
+
+        // A failed search must not read as « everything is up to date »: winget's own last words are shown instead.
+        return updates.Count == 0 && code != 0 ? throw new InvalidOperationException("winget : " + LastLine(output)) : updates;
+    }
+
+    public async Task<string?> InstalledVersionAsync(string id, CancellationToken ct)
+    {
+        var (code, output) = await Run(["list", "--id", id, "--exact", "--source", "winget", "--disable-interactivity"], null, ct).ConfigureAwait(false);
+        return code == 0 ? WingetText.ListedVersion(output, id) : null;
+    }
+
+    public async Task<ToolRunResult> UpgradeAsync(string id, IProgress<string>? progress, CancellationToken ct)
+    {
+        var (code, output) = await Run(["upgrade", "--id", id, "--exact", "--source", "winget", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"], progress, ct).ConfigureAwait(false);
+        return new ToolRunResult(code, LastLine(output), output, false);
+    }
+
+    public async Task<ToolRunResult> InstallVersionAsync(string id, string version, IProgress<string>? progress, CancellationToken ct)
+    {
+        var (code, output) = await Run(["install", "--id", id, "--exact", "--version", version, "--source", "winget", "--silent", "--force", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"], progress, ct).ConfigureAwait(false);
         return new ToolRunResult(code, LastLine(output), output, false);
     }
 

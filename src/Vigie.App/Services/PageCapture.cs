@@ -22,7 +22,7 @@ internal static class PageCapture
 
     private static readonly Type[] Pages =
     [
-        typeof(DashboardPage), typeof(OptimizePage), typeof(NewPcPage), typeof(ProcessesPage), typeof(StoragePage), typeof(HardwarePage), typeof(DiagnosticsPage), typeof(StartupPage), typeof(GamingPage),
+        typeof(DashboardPage), typeof(OptimizePage), typeof(NewPcPage), typeof(ProcessesPage), typeof(StoragePage), typeof(HardwarePage), typeof(DiagnosticsPage), typeof(StartupPage), typeof(UpdatesPage), typeof(GamingPage),
         typeof(NetworkPage), typeof(MaintenancePage), typeof(SecurityPage), typeof(BenchmarksPage), typeof(CoveragePage), typeof(HistoryPage), typeof(SettingsPage),
     ];
 
@@ -78,7 +78,7 @@ internal static class PageCapture
                 try
                 {
                     window.NavigateTo(type);
-                    var slow = type == typeof(StartupPage) || type == typeof(GamingPage) || type == typeof(SecurityPage);
+                    var slow = type == typeof(StartupPage) || type == typeof(UpdatesPage) || type == typeof(GamingPage) || type == typeof(SecurityPage);
                     await Task.Delay(tag.Length == 0 ? (slow ? 6000 : 2500) : 1200);
                     if (type == typeof(StoragePage) && Find<Page>(window, p => p is StoragePage) is { DataContext: StorageViewModel storage })
                     {

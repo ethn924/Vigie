@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -60,8 +60,31 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty]
     private string _unavailableText = string.Empty;
 
+    [ObservableProperty]
+    private string _uptimeText = string.Empty;
+
+    [ObservableProperty]
+    private bool _uptimeLong;
+
+    [ObservableProperty]
+    private bool _rebootPending;
+
+    public string UptimeSource => Vigie.Collectors.Machine.SystemState.UptimeSource;
+
+    public string RebootSource => Vigie.Collectors.Machine.SystemState.RebootSource;
+
+    /// <summary>Uptime and pending restart: read again with each analysis.</summary>
+    private void RefreshSystemState()
+    {
+        var up = Vigie.Collectors.Machine.SystemState.Uptime();
+        UptimeLong = up.TotalDays >= 7;
+        UptimeText = $"Allumé depuis {Vigie.Collectors.Machine.SystemState.Duration(up)}" + (UptimeLong ? " · un redémarrage complet rafraîchit Windows" : string.Empty);
+        RebootPending = Vigie.Collectors.Machine.SystemState.RebootPending() == true;
+    }
+
     private void Refresh()
     {
+        RefreshSystemState();
         IsAnalyzing = _app.Analysis.IsRunning;
         var r = _app.Analysis.Latest;
         if (r is null)

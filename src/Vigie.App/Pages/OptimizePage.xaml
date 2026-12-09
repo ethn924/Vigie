@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="Vigie.App.Pages.OptimizePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -184,7 +184,7 @@
                 <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Advice}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <ui:CardExpander Margin="0,0,0,8" Padding="16,10">
+                            <ui:CardExpander Background="{StaticResource CardBackgroundBrush}" BorderBrush="{StaticResource CardBorderBrush}" Margin="0,0,0,8" Padding="16,10">
                                 <ui:CardExpander.Header>
                                     <Grid>
                                         <TextBlock Style="{StaticResource Body}" Text="{Binding Title}" />

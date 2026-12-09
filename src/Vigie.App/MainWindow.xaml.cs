@@ -42,6 +42,7 @@ public partial class MainWindow : FluentWindow
                 AlertTarget.Storage => typeof(StoragePage),
                 AlertTarget.Maintenance => typeof(MaintenancePage),
                 AlertTarget.Optimize => typeof(OptimizePage),
+                AlertTarget.Updates => typeof(UpdatesPage),
                 _ => typeof(DashboardPage),
             });
         }

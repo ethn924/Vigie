@@ -139,3 +139,12 @@ public partial class NewPcPage : Page
         DataContext = new NewPcViewModel();
     }
 }
+
+public partial class UpdatesPage : Page
+{
+    public UpdatesPage()
+    {
+        InitializeComponent();
+        DataContext = new UpdatesViewModel();
+    }
+}
