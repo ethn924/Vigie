@@ -31,6 +31,8 @@ public partial class DashboardViewModel : ObservableObject
 
     public LiveTile Network { get; } = new("Réseau");
 
+    public LiveTile Temperature { get; } = new("Températures", 100);
+
     public ObservableCollection<HealthScore> Scores { get; } = [];
 
     public ObservableCollection<Finding> TopFindings { get; } = [];
@@ -71,7 +73,8 @@ public partial class DashboardViewModel : ObservableObject
         Overall = RecommendationEngine.Overall(r.Scores);
         OverallLabel = new HealthScore(HealthDomain.System, Overall, []).Label;
         Scores.Clear();
-        foreach (var s in r.Scores)
+        // A domain Vigie could not evaluate is left out rather than shown as an empty gauge.
+        foreach (var s in r.Scores.Where(s => s.Score is not null))
         {
             Scores.Add(s);
         }
@@ -114,7 +117,7 @@ public partial class DashboardViewModel : ObservableObject
             N("cpu.clock.effective") is { } f ? $"Fréquence effective {f / 1000:0.00} GHz" : null, N("cpu.temp") is { } ct ? $"{ct:0} °C" : null,
             N("cpu.power") is { } cp ? $"{cp:0} W" : null,
         }.Where(x => x is not null));
-        Cpu.History = _app.Monitor.History("cpu.load");
+        Cpu.Show(_app.Monitor.History("cpu.load"), "%");
 
         Gpu.Available = N("gpu0.load") is not null;
         Gpu.Value = N("gpu0.load") is { } g ? $"{g:0} %" : "—";
@@ -122,11 +125,11 @@ public partial class DashboardViewModel : ObservableObject
         {
             N("gpu0.temp") is { } t ? $"{t:0} °C" : null, N("gpu0.power") is { } p ? $"{p:0} W" : null, N("gpu0.clock.core") is { } k ? $"{k:0} MHz" : null,
         }.Where(x => x is not null));
-        Gpu.History = _app.Monitor.History("gpu0.load");
+        Gpu.Show(_app.Monitor.History("gpu0.load"), "%");
 
         Memory.Value = N("mem.load") is { } m ? $"{m:0} %" : "—";
         Memory.Detail = N("mem.used") is { } u && N("mem.total") is { } tot ? $"{u:0.0} Go utilisés sur {tot:0.0} Go" : string.Empty;
-        Memory.History = _app.Monitor.History("mem.load");
+        Memory.Show(_app.Monitor.History("mem.load"), "%");
 
         var disk = s.Readings.FirstOrDefault(r => r.Id.StartsWith("disk", StringComparison.Ordinal) && r.Id.EndsWith(".active", StringComparison.Ordinal));
         if (disk is not null)
@@ -134,7 +137,7 @@ public partial class DashboardViewModel : ObservableObject
             var key = disk.Id[..^".active".Length];
             Disk.Value = $"{disk.Value:0} %";
             Disk.Detail = $"{disk.ComponentName} · L {N(key + ".read"):0.0} Mo/s · É {N(key + ".write"):0.0} Mo/s";
-            Disk.History = _app.Monitor.History(disk.Id);
+            Disk.Show(_app.Monitor.History(disk.Id), "%");
         }
 
         var rx = s.Readings.Where(r => r.Id.EndsWith(".rx", StringComparison.Ordinal) && r.Id.StartsWith("net.", StringComparison.Ordinal)).Sum(r => r.Value ?? 0);
@@ -142,7 +145,17 @@ public partial class DashboardViewModel : ObservableObject
         Network.Value = $"↓ {rx:0.0}  ↑ {tx:0.0}";
         Network.Detail = "Mbit/s, cartes physiques";
         var rxId = s.Readings.FirstOrDefault(r => r.Id.StartsWith("net.", StringComparison.Ordinal) && r.Id.EndsWith(".rx", StringComparison.Ordinal))?.Id;
-        Network.History = rxId is null ? [] : _app.Monitor.History(rxId);
+        Network.Show(rxId is null ? [] : _app.Monitor.History(rxId), "Mbit/s reçus");
+
+        // Processor temperature comes from the Vigie service (LibreHardwareMonitor), the graphics card's from its driver.
+        var cpuTemp = N("cpu.temp");
+        var gpuTemp = N("gpu0.temp");
+        Temperature.Available = cpuTemp is not null || gpuTemp is not null;
+        Temperature.Value = (cpuTemp ?? gpuTemp) is { } hot ? $"{hot:0} °C" : "—";
+        Temperature.Detail = Temperature.Available
+            ? string.Join(" · ", new[] { cpuTemp is { } a ? $"Processeur {a:0} °C" : null, gpuTemp is { } b ? $"Carte graphique {b:0} °C" : null }.Where(x => x is not null))
+            : "Non disponible : service Vigie arrêté";
+        Temperature.Show(_app.Monitor.History(cpuTemp is not null ? "cpu.temp" : "gpu0.temp"), "°C");
 
         if (!Unavailable.SequenceEqual(s.UnavailableSources))
         {

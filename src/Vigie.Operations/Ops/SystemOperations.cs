@@ -312,6 +312,98 @@ public sealed class FlushDnsOperation(ISystemContext context) : IOperation
     public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct) => Task.FromResult(StepResult.Ok("Rien à annuler."));
 }
 
+/// <summary>
+/// Stops a process the user picked, after a confirmation. Never on Vigie's own initiative, never a critical system
+/// process, never Vigie itself. The name travels with the process number so a reused number cannot stop another program.
+/// </summary>
+public sealed class ProcessStopOperation(ISystemContext context) : IOperation
+{
+    public const string OpId = "process.stop";
+
+    public string Id => OpId;
+
+    public string Title => "Arrêter un processus";
+
+    public Reversibility Reversibility => Reversibility.Irreversible;
+
+    public bool RequiresReboot(OperationRequest request) => false;
+
+    public bool RequiresElevation(OperationRequest request) => false;
+
+    public static OperationRequest Request(int pid, string name) =>
+        OperationRequest.Of(OpId, ("pid", pid.ToString(CultureInfo.InvariantCulture)), ("name", name));
+
+    public ValidationResult Validate(OperationRequest r)
+    {
+        if (!int.TryParse(r.Get("pid"), NumberStyles.None, CultureInfo.InvariantCulture, out var pid) || pid <= 4)
+        {
+            return ValidationResult.Fail("Processus invalide.");
+        }
+
+        if (pid == Environment.ProcessId)
+        {
+            return ValidationResult.Fail("Vigie ne s'arrête pas lui-même ainsi.");
+        }
+
+        var name = r.Get("name");
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return ValidationResult.Fail("Nom du processus absent.");
+        }
+
+        return Vigie.Collectors.Machine.ProcessMonitor.CriticalNames.Contains(name)
+            ? ValidationResult.Fail("Processus système critique : arrêt refusé.")
+            : ValidationResult.Ok;
+    }
+
+    public Task<Inspection> InspectAsync(OperationRequest r, CancellationToken ct)
+    {
+        var pid = int.Parse(r.Get("pid")!, CultureInfo.InvariantCulture);
+        var expected = r.Get("name")!;
+        var name = context.Processes.NameOf(pid);
+        var pre = new List<string>();
+        if (name is null)
+        {
+            pre.Add("Le processus n'existe plus.");
+        }
+        else if (!string.Equals(name, expected, StringComparison.OrdinalIgnoreCase))
+        {
+            pre.Add($"Le numéro {pid} correspond maintenant à « {name} » : arrêt refusé.");
+        }
+
+        return Task.FromResult(new Inspection(pre.Count == 0, pre.Count == 0 ? [$"Processus {name} ({pid})"] : pre, "En cours d'exécution", "Arrêté",
+            ["Un travail non enregistré dans ce programme peut être perdu.", "Ne se défait pas : relancez le programme si besoin."], name is null));
+    }
+
+    public Task<OperationBackup> BackupAsync(OperationRequest r, CancellationToken ct) =>
+        Task.FromResult(new OperationBackup(Id, new Dictionary<string, string?> { ["pid"] = r.Get("pid"), ["name"] = r.Get("name") }));
+
+    public Task<StepResult> ApplyAsync(OperationRequest r, IProgress<string>? progress, CancellationToken ct)
+    {
+        var pid = int.Parse(r.Get("pid")!, CultureInfo.InvariantCulture);
+        try
+        {
+            return Task.FromResult(StepResult.Ok(context.Processes.Stop(pid, TimeSpan.FromSeconds(5))));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return Task.FromResult(StepResult.Fail("Arrêt impossible : " + ex.Message));
+        }
+    }
+
+    public Task<StepResult> VerifyAsync(OperationRequest r, CancellationToken ct)
+    {
+        var pid = int.Parse(r.Get("pid")!, CultureInfo.InvariantCulture);
+        var now = context.Processes.NameOf(pid);
+        return Task.FromResult(now is null || !string.Equals(now, r.Get("name"), StringComparison.OrdinalIgnoreCase)
+            ? StepResult.Ok("Processus terminé.")
+            : StepResult.Fail("Le processus tourne toujours."));
+    }
+
+    public Task<StepResult> RollbackAsync(OperationBackup backup, CancellationToken ct) =>
+        Task.FromResult(StepResult.Ok("Un processus arrêté ne se relance pas automatiquement : relancez le programme si besoin."));
+}
+
 /// <summary>Priority or affinity of a running process: takes effect immediately, disappears when the process ends.</summary>
 public sealed class ProcessTuningOperation(ISystemContext context) : IOperation
 {
@@ -524,5 +616,6 @@ public static class Catalog
         .Register(TempCleanupOperation.OpId, c => new TempCleanupOperation(c))
         .Register(FlushDnsOperation.OpId, c => new FlushDnsOperation(c))
         .Register(ProcessTuningOperation.OpId, c => new ProcessTuningOperation(c))
+        .Register(ProcessStopOperation.OpId, c => new ProcessStopOperation(c))
         .Register(ScheduledTaskOperation.OpId, c => new ScheduledTaskOperation(c));
 }

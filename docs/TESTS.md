@@ -29,6 +29,12 @@
 - Mise à niveau silencieuse 1.0.0 vers 1.0.1 (UAC acceptée) : code 0, service redémarré en 1.0.1 (LocalSystem),
   compteurs de fiabilité Windows associés aux deux disques, journal de démarrage vide expliqué (DPS désactivé).
   Windows ne fournit ni heures de fonctionnement ni erreurs pour ces disques (vérifié aussi en administrateur).
+- Contrôle qualité v1.1.0 : 15 pages en trois tailles (45 contrôles) ; s'ajoutent la détection de toute erreur de
+  liaison WPF (le détecteur se vérifie d'abord sur une liaison volontairement fausse) et une vraie analyse de dossier
+  dans la page Espace disque. Listes longues : la molette tourne jusqu'au bout de la liste avant de juger la page.
+- Arrêt de processus (Category=Machine) : arrêt réel d'un processus de test, simulation sans effet, numéro réutilisé
+  par un autre programme refusé, processus vital et Vigie refusés. Analyse d'espace disque (unitaire) : tailles par
+  dossier, ordre, plus gros fichiers, annulation.
 - Contrôle qualité de l'interface (v1.0.5), automatique, hors écran (`Vigie.exe --capture <dossier>`, build Debug) :
   13 pages en 1440x900, 1920x1080 et 1024x700. Pour chaque page et chaque taille : molette simulée comme Windows
   (aperçu puis événement) au-dessus du contenu, et 40 crans au-dessus d'une liste à un point fixe (la page doit prendre

@@ -158,7 +158,9 @@ public sealed partial class EventDiagnostics
 
         // Application crashes
         var apps = Read("Application", $"*[System[Provider[@Name='Application Error' or @Name='Application Hang'] and (EventID=1000 or EventID=1002) and {Since()}]]", errors, ct);
-        foreach (var g in apps.GroupBy(e => e.Data.GetValueOrDefault("param1") ?? e.Data.GetValueOrDefault("AppName") ?? "?").Where(g => g.Count() >= 3).OrderByDescending(g => g.Count()).Take(8))
+        // Vigie's own programs are left out: their errors are in Vigie's log, they say nothing about the PC.
+        foreach (var g in apps.GroupBy(e => e.Data.GetValueOrDefault("param1") ?? e.Data.GetValueOrDefault("AppName") ?? "?")
+            .Where(g => g.Count() >= 3 && !g.Key.StartsWith("Vigie", StringComparison.OrdinalIgnoreCase)).OrderByDescending(g => g.Count()).Take(8))
         {
             var module = g.Select(e => e.Data.GetValueOrDefault("param4")).Where(m => m is not null).GroupBy(m => m).OrderByDescending(x => x.Count()).FirstOrDefault()?.Key;
             findings.Add(new Finding($"app.crash.{g.Key}", HealthDomain.System, $"« {g.Key} » plante ou se fige régulièrement",

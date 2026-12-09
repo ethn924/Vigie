@@ -108,3 +108,25 @@ public partial class SettingsPage : Page
         DataContext = new SettingsViewModel();
     }
 }
+
+public partial class ProcessesPage : Page
+{
+    public ProcessesPage()
+    {
+        InitializeComponent();
+        var vm = new ProcessesViewModel();
+        DataContext = vm;
+        // Sampled only while the page is on screen: a monitoring tool must stay light in the background.
+        Loaded += (_, _) => vm.OnShown();
+        Unloaded += (_, _) => vm.OnHidden();
+    }
+}
+
+public partial class StoragePage : Page
+{
+    public StoragePage()
+    {
+        InitializeComponent();
+        DataContext = new StorageViewModel();
+    }
+}

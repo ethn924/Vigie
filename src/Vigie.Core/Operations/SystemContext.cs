@@ -214,6 +214,10 @@ public interface IProcessTuning
     void SetAffinity(int pid, long mask);
 
     string? NameOf(int pid);
+
+    /// <summary>Asks the program to close (as its window's close button would), then ends it if it is still running after the grace period.</summary>
+    /// <returns>How it ended.</returns>
+    string Stop(int pid, TimeSpan grace);
 }
 
 public interface INetworkMaintenance

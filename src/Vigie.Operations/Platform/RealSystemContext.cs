@@ -447,6 +447,24 @@ internal sealed class RealFileCleaner : IFileCleaner
 
 internal sealed class RealProcesses : IProcessTuning
 {
+    public string Stop(int pid, TimeSpan grace)
+    {
+        using var p = Process.GetProcessById(pid);
+        // A program with a window gets the same request as its close button: it can save its work first.
+        if (p.MainWindowHandle != IntPtr.Zero && p.CloseMainWindow() && p.WaitForExit(grace))
+        {
+            return "Fermé normalement.";
+        }
+
+        p.Kill(entireProcessTree: false);
+        if (!p.WaitForExit(TimeSpan.FromSeconds(5)))
+        {
+            throw new InvalidOperationException("Le processus ne s'est pas arrêté.");
+        }
+
+        return "Arrêté de force (il ne s'est pas fermé de lui-même).";
+    }
+
     public ProcessPriority? GetPriority(int pid)
     {
         try

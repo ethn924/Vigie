@@ -40,12 +40,9 @@
                 <ui:NavigationViewItem Content="{l:Loc Nav_Optimize}" TargetPageType="{x:Type p:OptimizePage}">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Rocket24" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-                <ui:NavigationViewItemSeparator />
-                <ui:NavigationViewItem Content="{l:Loc Nav_Hardware}" TargetPageType="{x:Type p:HardwarePage}">
-                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="DeveloperBoard24" /></ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="{l:Loc Nav_Diagnostics}" TargetPageType="{x:Type p:DiagnosticsPage}">
-                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Stethoscope24" /></ui:NavigationViewItem.Icon>
+                <ui:NavigationViewItemHeader Text="{l:Loc Nav_GroupPerformance}" />
+                <ui:NavigationViewItem Content="{l:Loc Nav_Processes}" TargetPageType="{x:Type p:ProcessesPage}">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="DataUsage24" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="{l:Loc Nav_Startup}" TargetPageType="{x:Type p:StartupPage}">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="AppsList24" /></ui:NavigationViewItem.Icon>
@@ -53,23 +50,34 @@
                 <ui:NavigationViewItem Content="{l:Loc Nav_Gaming}" TargetPageType="{x:Type p:GamingPage}">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Games24" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="{l:Loc Nav_Network}" TargetPageType="{x:Type p:NetworkPage}">
-                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Globe24" /></ui:NavigationViewItem.Icon>
+                <ui:NavigationViewItem Content="{l:Loc Nav_Benchmarks}" TargetPageType="{x:Type p:BenchmarksPage}">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Gauge24" /></ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItemHeader Text="{l:Loc Nav_GroupStorage}" />
+                <ui:NavigationViewItem Content="{l:Loc Nav_Storage}" TargetPageType="{x:Type p:StoragePage}">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="HardDrive20" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="{l:Loc Nav_Maintenance}" TargetPageType="{x:Type p:MaintenancePage}">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Wrench24" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
+                <ui:NavigationViewItemHeader Text="{l:Loc Nav_GroupSystem}" />
+                <ui:NavigationViewItem Content="{l:Loc Nav_Hardware}" TargetPageType="{x:Type p:HardwarePage}">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="DeveloperBoard24" /></ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="{l:Loc Nav_Diagnostics}" TargetPageType="{x:Type p:DiagnosticsPage}">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Stethoscope24" /></ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem Content="{l:Loc Nav_Network}" TargetPageType="{x:Type p:NetworkPage}">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Globe24" /></ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="{l:Loc Nav_Security}" TargetPageType="{x:Type p:SecurityPage}">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="ShieldCheckmark24" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="{l:Loc Nav_Benchmarks}" TargetPageType="{x:Type p:BenchmarksPage}">
-                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="Gauge24" /></ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
-                <ui:NavigationViewItem Content="{l:Loc Nav_Coverage}" TargetPageType="{x:Type p:CoveragePage}">
-                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="DataUsage24" /></ui:NavigationViewItem.Icon>
-                </ui:NavigationViewItem>
             </ui:NavigationView.MenuItems>
             <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem Content="{l:Loc Nav_Coverage}" TargetPageType="{x:Type p:CoveragePage}">
+                    <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="CheckmarkStarburst24" /></ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
                 <ui:NavigationViewItem Content="{l:Loc Nav_History}" TargetPageType="{x:Type p:HistoryPage}">
                     <ui:NavigationViewItem.Icon><ui:SymbolIcon Symbol="History24" /></ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>

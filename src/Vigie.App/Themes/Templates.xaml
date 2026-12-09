@@ -173,12 +173,15 @@
                 <TextBlock Style="{StaticResource Body}" Text="{Binding Value}" />
                 <TextBlock Style="{StaticResource Caption}" Text="{Binding Note}" Visibility="{Binding Note, Converter={StaticResource NullToCollapsed}}" />
             </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" ToolTip="{Binding SourceText}">
-                <Border Style="{StaticResource Pill}">
-                    <TextBlock FontSize="12" Foreground="{Binding Coverage, Converter={StaticResource CoverageToBrush}}" Text="{Binding Coverage, Converter={StaticResource EnumLabel}}" />
-                </Border>
-                <TextBlock MaxWidth="220" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="{Binding Source}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-            </StackPanel>
+            <!-- Coverage as a coloured dot; its label and the source stay one hover away, never hidden. -->
+            <Ellipse Grid.Column="2" Width="9" Height="9" Margin="8,0,4,0" VerticalAlignment="Center" Fill="{Binding Coverage, Converter={StaticResource CoverageToBrush}}">
+                <Ellipse.ToolTip>
+                    <StackPanel MaxWidth="420">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Coverage, Converter={StaticResource EnumLabel}}" />
+                        <TextBlock Margin="0,4,0,0" Text="{Binding SourceText}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Ellipse.ToolTip>
+            </Ellipse>
         </Grid>
     </DataTemplate>
 </ResourceDictionary>

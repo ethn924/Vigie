@@ -1,0 +1,56 @@
+<Page
+    x:Class="Vigie.App.Pages.ProcessesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="clr-namespace:Vigie.App.Localization"
+    xmlns:vm="clr-namespace:Vigie.App.ViewModels"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Processus">
+    <ScrollViewer Style="{StaticResource PageScroll}">
+        <StackPanel MaxWidth="{StaticResource PageMaxWidth}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="{l:Loc Nav_Processes}" />
+            <TextBlock Style="{StaticResource PageSubtitle}" Text="Ce qui tourne maintenant, le plus gourmand en premier. Vigie n'arrête jamais un processus de lui-même : seulement celui que vous choisissez, après confirmation. Les processus vitaux de Windows ne peuvent pas être arrêtés." />
+
+            <Border Style="{StaticResource HeroCard}">
+                <Grid>
+                    <TextBlock VerticalAlignment="Center" Style="{StaticResource Body}" Text="{Binding Summary}" />
+                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                        <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="Trier par" />
+                        <ComboBox MinWidth="130" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortBy}" />
+                        <CheckBox Margin="12,0,0,0" Content="Figer la liste" IsChecked="{Binding Paused}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DataGrid Height="460" AutoGenerateColumns="False" CanUserAddRows="False" GridLinesVisibility="None" HeadersVisibility="Column" IsReadOnly="True"
+                        ItemsSource="{Binding Processes}" SelectedItem="{Binding SelectedProcess}" SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Width="220" Binding="{Binding Name}" Header="Processus" />
+                            <DataGridTextColumn Width="*" Binding="{Binding Description}" Header="Programme" />
+                            <DataGridTextColumn Width="100" Binding="{Binding CpuPercent, StringFormat='{}{0:0.0} %'}" Header="Processeur" />
+                            <DataGridTextColumn Width="120" Binding="{Binding PrivateBytes, Converter={x:Static vm:Formatters.Bytes}}" Header="Mémoire" />
+                            <DataGridTextColumn Width="180" Binding="{Binding Company}" Header="Éditeur" />
+                            <DataGridTextColumn Width="70" Binding="{Binding Pid}" Header="PID" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Grid Margin="0,12,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Style="{StaticResource Body}" Text="Priorité :" />
+                            <ComboBox MinWidth="170" ItemsSource="{Binding Priorities}" SelectedItem="{Binding Priority}" />
+                            <ui:Button Margin="8,0,0,0" Appearance="Secondary" Command="{Binding ApplyPriorityCommand}" Content="{l:Loc Common_Apply}" />
+                        </StackPanel>
+                        <ui:Button HorizontalAlignment="Right" Appearance="Danger" Command="{Binding StopProcessCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Margin="0,0,8,0" Symbol="Dismiss24" />
+                                <TextBlock Text="Arrêter le processus" />
+                            </StackPanel>
+                        </ui:Button>
+                    </Grid>
+                    <TextBlock Margin="0,8,0,0" Style="{StaticResource Caption}" Text="Arrêter : Vigie demande d'abord au programme de se fermer (comme sa croix), puis l'arrête s'il ne répond pas après 5 secondes. Un travail non enregistré peut être perdu." />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -64,6 +64,9 @@ public partial class OptimizeViewModel : ObservableObject
 
     public ObservableCollection<Recommendation> Advice { get; } = [];
 
+    /// <summary>Programs that start with Windows, shown as one card: they are chosen one by one on the Startup page.</summary>
+    public ObservableCollection<string> StartupPrograms { get; } = [];
+
     public ObservableCollection<PassedCheck> Passed { get; } = [];
 
     public ObservableCollection<string> ReportLines { get; } = [];
@@ -168,6 +171,7 @@ public partial class OptimizeViewModel : ObservableObject
         Review.Clear();
         Advice.Clear();
         Passed.Clear();
+        StartupPrograms.Clear();
         var hidden = _app.Settings.DismissedRecommendations.ToHashSet(StringComparer.Ordinal);
         foreach (var x in r.Automatic.Where(x => !hidden.Contains(x.Id)))
         {
@@ -176,6 +180,14 @@ public partial class OptimizeViewModel : ObservableObject
 
         foreach (var x in r.ToReview.Where(x => !hidden.Contains(x.Id)).OrderBy(x => x.Class).ThenBy(x => x.Category))
         {
+            if (x.Id.StartsWith("startup.", StringComparison.Ordinal))
+            {
+                // Titles read "Ne plus lancer « name » au démarrage": the card lists the names.
+                var parts = x.Title.Split('«', '»');
+                StartupPrograms.Add(parts.Length >= 3 ? parts[1].Trim() : x.Title);
+                continue;
+            }
+
             Add(Review, new RecommendationItem(x, false, Dismiss));
         }
 
@@ -197,14 +209,17 @@ public partial class OptimizeViewModel : ObservableObject
 
     private void UpdateSummary()
     {
-        NothingToDo = Automatic.Count == 0 && Review.Count == 0;
+        NothingToDo = Automatic.Count == 0 && Review.Count == 0 && StartupPrograms.Count == 0;
         // "Nothing relevant left" is only said when Vigie itself finds nothing; hidden suggestions are named.
         NothingTitle = HiddenCount == 0
             ? Optimizer.NothingLeft
             : $"Plus rien à appliquer : {HiddenCount} suggestion(s) ignorée(s) par vous, réaffichables en bas de page.";
+        var optional = Review.Count + (StartupPrograms.Count > 0 ? 1 : 0);
         Status = NothingToDo
             ? NothingTitle
-            : $"{Automatic.Count} correction(s) sûre(s) et réversible(s) présélectionnée(s), {Review.Count} suggestion(s) à examiner. Rien n'est appliqué sans votre confirmation.";
+            : Automatic.Count == 0
+                ? $"Rien à corriger automatiquement : votre PC est en bon état. {optional} suggestion(s) facultative(s) ci-dessous, à suivre seulement si elles vous parlent."
+                : $"{Automatic.Count} correction(s) sûre(s) et réversible(s) présélectionnée(s), {optional} suggestion(s) facultative(s). Rien n'est appliqué sans votre confirmation.";
         UpdateCount();
     }
 
@@ -222,6 +237,9 @@ public partial class OptimizeViewModel : ObservableObject
         UpdateSummary();
         _app.Analysis.NotifyViewChanged();
     }
+
+    [RelayCommand]
+    private static void OpenStartup() => MainWindow.Instance?.NavigateTo(typeof(Pages.StartupPage));
 
     [RelayCommand]
     private void ShowHidden()

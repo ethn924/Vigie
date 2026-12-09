@@ -66,4 +66,14 @@ public partial class LiveTile(string title, double maximum = double.NaN) : Obser
 
     [ObservableProperty]
     private bool _available = true;
+
+    /// <summary>Lowest and highest value over the chart's window (the last minute).</summary>
+    [ObservableProperty]
+    private string _range = string.Empty;
+
+    public void Show(double[] history, string unit)
+    {
+        History = history;
+        Range = history.Length > 1 ? $"Dernière minute : min {history.Min():0.#} · max {history.Max():0.#} {unit}" : string.Empty;
+    }
 }

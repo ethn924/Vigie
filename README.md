@@ -28,8 +28,8 @@ il se désinstalle à part.
 
 ## Ce que fait Vigie
 
-- **Tableau de bord temps réel** : processeur, carte graphique, mémoire, disques, réseau, températures et ventilateurs
-  (avec le service), score de santé par domaine.
+- **Tableau de bord temps réel** : courbes de la dernière minute (processeur, carte graphique, mémoire, températures,
+  disque, réseau) avec minimum et maximum, score de santé par domaine expliqué au survol (chaque point retiré et pourquoi).
 - **Optimiser mon PC au maximum** : diagnostic, détection, évaluation, plan, présentation, préparation, exécution,
   vérification, bilan. Les corrections sûres sont pré-cochées ; le reste est à examiner, avec le gain attendu, le risque et
   la manière de revenir en arrière. Point de restauration avant tout changement système.
@@ -37,8 +37,12 @@ il se désinstalle à part.
   partielle, non disponible, non prise en charge, erreur). Aucune valeur n'est inventée.
 - **Diagnostic** : écrans bleus expliqués, réinitialisations du pilote graphique, erreurs disque, périphériques en
   défaut, durées de démarrage.
-- **Démarrage et applications** : programmes au démarrage (désactivables, réactivables), processus, services tiers,
-  applications installées, suites « d'optimisation » qui se contredisent.
+- **Processus** : ce qui tourne, trié par processeur ou mémoire, rafraîchi en continu ; priorité, et arrêt d'un processus
+  choisi par vous après confirmation (fermeture normale d'abord). Les processus vitaux de Windows et Vigie sont refusés.
+- **Démarrage et applications** : programmes au démarrage (désactivables, réactivables), services tiers, applications
+  installées, suites « d'optimisation » qui se contredisent.
+- **Espace disque** : remplissage de chaque disque, poids de chaque dossier, plus gros fichiers, ouverture dans
+  l'Explorateur. Lecture seule : Vigie mesure, vous décidez quoi supprimer.
 - **Jeu** : Mode Jeu, planification GPU matérielle, enregistrement en arrière-plan, préférence GPU par jeu.
 - **Réseau** : latence, gigue et pertes vers la box et Internet, temps de réponse DNS.
 - **Maintenance** : TRIM des SSD, défragmentation des disques durs seulement, santé SMART, SFC, DISM, CHKDSK, nettoyage
@@ -52,7 +56,8 @@ il se désinstalle à part.
 
 Pas de « nettoyeur de RAM », pas de défragmentation de SSD, pas de nettoyeur de registre, pas de désactivation de
 Defender, du pare-feu, de Windows Update ou des protections, pas de réglages TCP « miracles ». Jamais de mise à jour
-de BIOS, d'installation de pilote, de tension ou d'overclocking automatiques, jamais d'arrêt de processus de lui-même.
+de BIOS, d'installation de pilote, de tension ou d'overclocking automatiques, jamais d'arrêt de processus de lui-même
+(seulement celui que vous choisissez, après confirmation).
 Ces refus sont expliqués dans la page Sécurité.
 
 ## Architecture

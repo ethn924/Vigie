@@ -1,6 +1,6 @@
 # État du projet
 
-Mis à jour : 2026-12-06 (v1.0.5).
+Mis à jour : 2026-12-09 (v1.1.0).
 
 ## Fait et testé
 
@@ -14,7 +14,7 @@ Mis à jour : 2026-12-06 (v1.0.5).
 - Release : `build/build-release.ps1` produit `artifacts/Vigie-Setup-x.y.z.exe` (47 Mo, autonome) et `SHA256SUMS.txt`.
 -## En cours
 
-- Rien : v1.0.5 publiée et installée sur la machine de développement.
+- Rien : v1.1.0 publiée et installée sur la machine de développement.
 - v1.0.2 : usure de 0 % d'un pont USB qui ne remplit aucun compteur affichée comme absente.
 - v1.0.3 : curseur « main » sur tout ce qui agit au clic (boutons, navigation, en-têtes de cartes, cases, interrupteurs,
   listes déroulantes), posé une fois sur les classes de base ; flèche gardée sur les barres de défilement et les
@@ -29,6 +29,17 @@ Mis à jour : 2026-12-06 (v1.0.5).
     première zone parente qui le peut (règle globale) ; plus aucune page bloquée ;
   - plein écran : colonne de contenu limitée à 1240 px et centrée ;
   - titres des suggestions alignés, avec ou sans case à cocher.
+- v1.1.0 (après critique par deux autres modèles et recherche sur les outils de référence) :
+  - menu regroupé en sections (Performance, Stockage, Système) ; « Couverture » devient « Fiabilité des données » ;
+  - page Processus : tri processeur ou mémoire, rafraîchie seulement quand elle est affichée, priorité, arrêt au clic
+    (opération `process.stop` en liste blanche, nom vérifié avec le numéro, processus vitaux et Vigie refusés) ;
+  - page Espace disque : volumes, poids des dossiers, plus gros fichiers, ouverture dans l'Explorateur (lecture seule) ;
+  - tableau de bord : six courbes d'une minute (température comprise) avec minimum et maximum, score expliqué au survol,
+    domaines non évalués masqués au lieu d'une jauge vide ;
+  - Optimiser : « Rien à corriger automatiquement » quand c'est le cas, programmes au démarrage réunis en une carte ;
+  - Démarrage : chemins complets au survol, entrées qui ne lancent rien masquées ;
+  - Matériel : couverture en pastille de couleur, source et fiabilité au survol ;
+  - diagnostic : les plantages de Vigie lui-même ne sont plus présentés comme un problème du PC.
 
 ## À vérifier (installation réelle, demande l'UAC)
 

@@ -30,7 +30,7 @@ public sealed class OperationsTests
         [
             "power.setActivePlan", "startup.setEnabled", "gpu.setPreference", "gaming.setGameMode", "gaming.setHags",
             "gaming.setBackgroundRecording", "storage.optimize", "system.restorePoint", "system.repair", "cleanup.files",
-            "network.flushDns", "process.tune", "maintenance.setScheduledTask",
+            "network.flushDns", "process.tune", "process.stop", "maintenance.setScheduledTask",
         ];
         Assert.Equal(expected.Order(), Catalog.Create().Ids.Order());
     }
@@ -156,6 +156,72 @@ public sealed class OperationsTests
         finally
         {
             p.Kill();
+        }
+    }
+
+    private static Process StartPing() =>
+        Process.Start(new ProcessStartInfo("ping.exe", "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+
+    [Fact]
+    public async Task Real_process_stop_ends_the_named_process()
+    {
+        using var p = StartPing();
+        try
+        {
+            var (result, _, _) = await Run(new RealSystemContext(), ProcessStopOperation.Request(p.Id, p.ProcessName));
+            Assert.Equal(TransactionStatus.Committed, result.Status);
+            Assert.True(p.WaitForExit(5000));
+        }
+        finally
+        {
+            if (!p.HasExited)
+            {
+                p.Kill();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Simulated_process_stop_leaves_it_running()
+    {
+        using var p = StartPing();
+        try
+        {
+            var (result, _, _) = await Run(new SimulatedSystemContext(new RealSystemContext()), ProcessStopOperation.Request(p.Id, p.ProcessName));
+            Assert.Equal(TransactionStatus.Committed, result.Status);
+            Assert.False(p.HasExited);
+        }
+        finally
+        {
+            p.Kill();
+        }
+    }
+
+    [Fact]
+    public async Task Process_stop_refuses_a_number_now_used_by_another_program()
+    {
+        using var p = StartPing();
+        try
+        {
+            var (result, _, _) = await Run(new RealSystemContext(), ProcessStopOperation.Request(p.Id, "notepad"));
+            Assert.Equal(TransactionStatus.RejectedBeforeChanges, result.Status);
+            Assert.False(p.HasExited);
+        }
+        finally
+        {
+            p.Kill();
+        }
+    }
+
+    [Fact]
+    public async Task Process_stop_refuses_critical_processes_and_vigie_itself()
+    {
+        var (own, _, _) = await Run(new SimulatedSystemContext(new RealSystemContext()), ProcessStopOperation.Request(Environment.ProcessId, Process.GetCurrentProcess().ProcessName));
+        Assert.Equal(TransactionStatus.RejectedBeforeChanges, own.Status);
+        if (Process.GetProcessesByName("csrss").FirstOrDefault() is { } csrss)
+        {
+            var (critical, _, _) = await Run(new SimulatedSystemContext(new RealSystemContext()), ProcessStopOperation.Request(csrss.Id, "csrss"));
+            Assert.Equal(TransactionStatus.RejectedBeforeChanges, critical.Status);
         }
     }
 

@@ -142,6 +142,30 @@
                 <ItemsControl ItemTemplate="{StaticResource RecommendationItem}" ItemsSource="{Binding Automatic}" />
             </StackPanel>
 
+            <!-- Programs at startup: one card instead of one suggestion each -->
+            <Border Margin="0,8,0,0" Style="{StaticResource Card}" Visibility="{Binding StartupPrograms.Count, Converter={StaticResource CountToVisibility}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Margin="4,0,14,0" VerticalAlignment="Center" FontSize="24" Foreground="{StaticResource VigieAccentBrush}" Symbol="AppsList24" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" Style="{StaticResource Body}">
+                            <Run Text="{Binding StartupPrograms.Count, Mode=OneWay}" /> <Run Text="programme(s) se lancent avec Windows sans être indispensables" />
+                        </TextBlock>
+                        <ItemsControl Margin="0,4,0,0" ItemsSource="{Binding StartupPrograms}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate><TextBlock Style="{StaticResource Caption}" Text="{Binding}" /></DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Caption}" Text="Les retirer du démarrage accélère l'ouverture de session. Rien n'est désinstallé, tout se réactive d'un clic." />
+                    </StackPanel>
+                    <ui:Button Grid.Column="2" VerticalAlignment="Center" Appearance="Secondary" Command="{Binding OpenStartupCommand}" Content="Choisir lesquels" />
+                </Grid>
+            </Border>
+
             <StackPanel Visibility="{Binding Review.Count, Converter={StaticResource CountToVisibility}}">
                 <TextBlock Margin="0,8,0,2" Style="{StaticResource SectionTitle}" Text="À examiner" />
                 <TextBlock Margin="0,0,0,8" Style="{StaticResource Caption}" Text="Modérées ou avancées : à cocher seulement si les contreparties vous conviennent. Certaines ne peuvent être faites que par vous (BIOS, pilotes, matériel)." />

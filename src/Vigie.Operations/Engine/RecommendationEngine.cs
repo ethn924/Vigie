@@ -20,6 +20,11 @@ public sealed record HealthScore(HealthDomain Domain, int? Score, IReadOnlyList<
         >= 50 => "À surveiller",
         _ => "Problèmes importants",
     };
+
+    /// <summary>Why the score is what it is: each point taken off and the finding behind it.</summary>
+    public string Explanation => Score is null
+        ? "Non évalué : les données nécessaires ne sont pas lisibles."
+        : Penalties.Count == 0 ? "Aucun problème relevé dans ce domaine." : string.Join(Environment.NewLine, Penalties);
 }
 
 public sealed record EngineResult(

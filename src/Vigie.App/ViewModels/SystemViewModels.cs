@@ -148,20 +148,15 @@ public partial class StartupItem(StartupEntry entry) : ObservableObject
 public partial class StartupViewModel : ObservableObject
 {
     private readonly AppServices _app = AppServices.Current;
-    private readonly ProcessMonitor _processes = new();
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private List<InstalledApp> _apps = [];
     private bool _reverting;
 
     public StartupViewModel()
     {
-        _timer.Tick += (_, _) => SampleProcesses();
         LoadAsync();
     }
 
     public ObservableCollection<StartupItem> Startup { get; } = [];
-
-    public ObservableCollection<ProcessInfo> Processes { get; } = [];
 
     public ObservableCollection<InstalledApp> Apps { get; } = [];
 
@@ -169,43 +164,20 @@ public partial class StartupViewModel : ObservableObject
 
     public ObservableCollection<ServiceInfo> Services { get; } = [];
 
-    public IReadOnlyList<ProcessPriority> Priorities { get; } = [ProcessPriority.Idle, ProcessPriority.BelowNormal, ProcessPriority.Normal, ProcessPriority.AboveNormal, ProcessPriority.High];
-
-    [ObservableProperty]
-    private ProcessInfo? _selectedProcess;
-
-    [ObservableProperty]
-    private ProcessPriority _priority = ProcessPriority.Normal;
-
     [ObservableProperty]
     private string _appFilter = string.Empty;
-
-    [ObservableProperty]
-    private bool _monitorProcesses;
 
     [ObservableProperty]
     private string _appsSummary = string.Empty;
 
     partial void OnAppFilterChanged(string value) => FilterApps();
 
-    partial void OnMonitorProcessesChanged(bool value)
-    {
-        if (value)
-        {
-            SampleProcesses();
-            _timer.Start();
-        }
-        else
-        {
-            _timer.Stop();
-        }
-    }
-
     private async void LoadAsync()
     {
         var (startup, apps, services) = await Task.Run(() => (SoftwareInventory.Startup(), SoftwareInventory.Applications(), SoftwareInventory.Services()));
         Startup.Clear();
-        foreach (var s in startup.OrderByDescending(s => s.Enabled).ThenBy(s => s.Name))
+        // Leftover values such as "1" launch nothing: listing them as programs would only confuse.
+        foreach (var s in startup.Where(s => LaunchesSomething(s.Command)).OrderByDescending(s => s.Enabled).ThenBy(s => s.Name))
         {
             var item = new StartupItem(s);
             item.PropertyChanged += async (_, e) =>
@@ -233,7 +205,6 @@ public partial class StartupViewModel : ObservableObject
 
         AppsSummary = $"{_apps.Count} applications installées · {Services.Count} services tiers en cours d'exécution";
         FilterApps();
-        SampleProcesses();
     }
 
     private async Task ToggleAsync(StartupItem item)
@@ -248,19 +219,6 @@ public partial class StartupViewModel : ObservableObject
         }
     }
 
-    private void SampleProcesses()
-    {
-        var keep = SelectedProcess?.Pid;
-        var list = _processes.Sample().OrderByDescending(p => p.CpuPercent).ThenByDescending(p => p.PrivateBytes).Take(25).ToList();
-        Processes.Clear();
-        foreach (var p in list)
-        {
-            Processes.Add(p);
-        }
-
-        SelectedProcess = Processes.FirstOrDefault(p => p.Pid == keep);
-    }
-
     private void FilterApps()
     {
         Apps.Clear();
@@ -272,20 +230,11 @@ public partial class StartupViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task ApplyPriority()
-    {
-        if (SelectedProcess is not { } p)
-        {
-            return;
-        }
-
-        await Dialogs.RunWithConfirmationAsync($"Priorité de {p.Name}", [OperationRequest.Of(ProcessTuningOperation.OpId, ("pid", p.Pid.ToString(CultureInfo.InvariantCulture)), ("priority", Priority.ToString()))],
-            _app.Settings.SimulationByDefault);
-        SampleProcesses();
-    }
-
-    [RelayCommand]
     private void Reload() => LoadAsync();
+
+    internal static bool LaunchesSomething(string command) =>
+        command.Contains('\\') || command.Contains('/') || command.Contains(".exe", StringComparison.OrdinalIgnoreCase)
+        || command.Contains(".lnk", StringComparison.OrdinalIgnoreCase);
 
     public static string Size(long bytes) => Units.Bytes(bytes);
 }

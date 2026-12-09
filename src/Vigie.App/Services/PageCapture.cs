@@ -1,4 +1,5 @@
 #if DEBUG
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -6,6 +7,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Vigie.App.ViewModels;
 using Vigie.App.Pages;
 
 namespace Vigie.App.Services;
@@ -20,7 +22,7 @@ internal static class PageCapture
 
     private static readonly Type[] Pages =
     [
-        typeof(DashboardPage), typeof(OptimizePage), typeof(HardwarePage), typeof(DiagnosticsPage), typeof(StartupPage), typeof(GamingPage),
+        typeof(DashboardPage), typeof(OptimizePage), typeof(ProcessesPage), typeof(StoragePage), typeof(HardwarePage), typeof(DiagnosticsPage), typeof(StartupPage), typeof(GamingPage),
         typeof(NetworkPage), typeof(MaintenancePage), typeof(SecurityPage), typeof(BenchmarksPage), typeof(CoveragePage), typeof(HistoryPage), typeof(SettingsPage),
     ];
 
@@ -55,6 +57,16 @@ internal static class PageCapture
             report.Add("Analyse : " + ex.Message);
         }
 
+        // Every binding error (a button without its command, a field bound to nothing) is a defect.
+        var bindings = new BindingErrors();
+        PresentationTraceSources.Refresh();
+        PresentationTraceSources.DataBindingSource.Listeners.Add(bindings);
+        PresentationTraceSources.DataBindingSource.Switch.Level = System.Diagnostics.SourceLevels.Error;
+        // The detector proves itself first: a binding to a property that does not exist must be caught.
+        var probe = new TextBlock();
+        probe.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("PropertyThatDoesNotExist") { Source = new object() });
+        report.Add("Détecteur de liaisons : " + (bindings.Take().StartsWith("ERREUR", StringComparison.Ordinal) ? "opérationnel" : "INOPÉRANT"));
+
         // Three window sizes: the default one, a maximized full HD screen, a small window.
         foreach (var (tag, width, height) in new[] { ("", 1440.0, 900.0), ("-1080p", 1920.0, 1080.0), ("-petite", 1024.0, 700.0) })
         {
@@ -68,6 +80,13 @@ internal static class PageCapture
                     window.NavigateTo(type);
                     var slow = type == typeof(StartupPage) || type == typeof(GamingPage) || type == typeof(SecurityPage);
                     await Task.Delay(tag.Length == 0 ? (slow ? 6000 : 2500) : 1200);
+                    if (type == typeof(StoragePage) && Find<Page>(window, p => p is StoragePage) is { DataContext: StorageViewModel storage })
+                    {
+                        // A real scan of a small folder, so the result rows are drawn and checked too.
+                        await storage.ScanAsync(AppServices.Current.Paths.Data);
+                        await Task.Delay(300);
+                    }
+
                     window.UpdateLayout();
                     Save(Render(window, window.ActualWidth, window.ActualHeight, null), Path.Combine(folder, type.Name + tag + ".png"));
 
@@ -83,6 +102,7 @@ internal static class PageCapture
                     report.Add($"{type.Name} : OK ({clickable.Count} cliquables, {(arrow.Count == 0 ? "tous avec la main" : "SANS MAIN : " + string.Join(", ", arrow))})");
                     report.Add("    défilement : " + await WheelAsync(window, type));
                     report.Add("    largeur : " + Overflow(window, type));
+                    report.Add("    liaisons : " + bindings.Take());
                 }
                 catch (Exception ex)
                 {
@@ -143,7 +163,7 @@ internal static class PageCapture
         if (All<DataGrid>(page, g => g.IsVisible && g.ActualHeight > 80).FirstOrDefault() is { } grid)
         {
             var point = new Point(grid.ActualWidth / 2, grid.ActualHeight * 0.7);
-            text += " ; molette sur une liste : " + await WheelOverAsync(window, () => grid.InputHitTest(point) as FrameworkElement ?? grid, 40);
+            text += " ; molette sur une liste : " + await WheelOverAsync(window, () => grid.InputHitTest(point) as FrameworkElement ?? grid, 400);
         }
 
         return text;
@@ -167,7 +187,8 @@ internal static class PageCapture
         }
 
         var before = viewers.Select(v => v.VerticalOffset).ToList();
-        for (var i = 0; i < notches; i++)
+        // Turn until the outermost area moves (a long list needs many notches) or the notches run out.
+        for (var i = 0; i < notches && viewers[^1].VerticalOffset <= before[^1]; i++)
         {
             var at = under();
             var args = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
@@ -197,6 +218,36 @@ internal static class PageCapture
 
         window.UpdateLayout();
         return (ok ? "OK" : "BLOQUÉ") + " [" + shape + "]";
+    }
+
+    private sealed class BindingErrors : System.Diagnostics.TraceListener
+    {
+        private readonly List<string> _errors = [];
+
+        public override void Write(string? message)
+        {
+        }
+
+        public override void WriteLine(string? message)
+        {
+            if (message is not null)
+            {
+                lock (_errors)
+                {
+                    _errors.Add(message.Length > 220 ? message[..220] : message);
+                }
+            }
+        }
+
+        public string Take()
+        {
+            lock (_errors)
+            {
+                var text = _errors.Count == 0 ? "aucune erreur" : $"ERREUR DE LIAISON ({_errors.Count}) : " + string.Join(" || ", _errors.Distinct().Take(3));
+                _errors.Clear();
+                return text;
+            }
+        }
     }
 
     /// <summary>Cards, buttons and fields that stick out of the page (cut off on the right or the left).</summary>

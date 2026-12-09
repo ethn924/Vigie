@@ -216,7 +216,16 @@ public sealed class SimulatedSystemContext : ISystemContext
             record($"Affinité du processus {pid} → 0x{mask:X}");
         }
 
-        public string? NameOf(int pid) => real.NameOf(pid);
+        private readonly ConcurrentDictionary<int, bool> _stopped = new();
+
+        public string? NameOf(int pid) => _stopped.ContainsKey(pid) ? null : real.NameOf(pid);
+
+        public string Stop(int pid, TimeSpan grace)
+        {
+            _stopped[pid] = true;
+            record($"Arrêt du processus {real.NameOf(pid)} ({pid})");
+            return "Arrêté (simulation).";
+        }
     }
 
     private sealed class SimNetwork(Action<string> record) : INetworkMaintenance

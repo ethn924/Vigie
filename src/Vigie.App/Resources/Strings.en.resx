@@ -7,7 +7,12 @@
   <data name="Nav_Dashboard" xml:space="preserve"><value>Dashboard</value></data>
   <data name="Nav_Optimize" xml:space="preserve"><value>Optimize</value></data>
   <data name="Nav_Hardware" xml:space="preserve"><value>Hardware</value></data>
-  <data name="Nav_Coverage" xml:space="preserve"><value>Coverage</value></data>
+  <data name="Nav_Processes" xml:space="preserve"><value>Processes</value></data>
+  <data name="Nav_Storage" xml:space="preserve"><value>Disk space</value></data>
+  <data name="Nav_GroupPerformance" xml:space="preserve"><value>Performance</value></data>
+  <data name="Nav_GroupStorage" xml:space="preserve"><value>Storage</value></data>
+  <data name="Nav_GroupSystem" xml:space="preserve"><value>System</value></data>
+  <data name="Nav_Coverage" xml:space="preserve"><value>Data reliability</value></data>
   <data name="Nav_Diagnostics" xml:space="preserve"><value>Diagnostics</value></data>
   <data name="Nav_Startup" xml:space="preserve"><value>Startup and apps</value></data>
   <data name="Nav_Gaming" xml:space="preserve"><value>Gaming</value></data>

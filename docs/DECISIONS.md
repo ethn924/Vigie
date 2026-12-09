@@ -21,3 +21,15 @@ Format : date — décision — raison — conséquence.
 - 2026-12-06 — **Pas de Spec Kit** (choix du mainteneur) : 4 fichiers de suivi suffisent.
 - 2026-12-06 — **Dépôt GitHub public**, commits signés de l'adresse noreply GitHub ; inventaire perso hors dépôt.
 - 2026-12-06 — **Matériel CPU/GPU/RAM/Stockage en onglets de « Matériel »** plutôt qu'entrées séparées de navigation.
+
+## 2026-12-09 — Arrêt de processus au clic (`process.stop`)
+
+La mission interdit l'arrêt automatique de processus, pas l'arrêt demandé par l'utilisateur. L'opération est en liste
+blanche avec le cycle complet ; elle est irréversible (un programme arrêté ne se relance pas tout seul), demande une
+confirmation, transporte le nom avec le numéro (un numéro réutilisé par un autre programme est refusé), refuse les
+processus vitaux de Windows et Vigie lui-même, et demande d'abord au programme de se fermer normalement.
+
+## 2026-12-09 — Espace disque en lecture seule
+
+L'analyseur mesure et ouvre l'Explorateur ; il ne supprime rien. Supprimer des fichiers personnels choisis à la main
+n'entre pas dans la liste blanche : l'utilisateur garde la main, avec la corbeille de Windows.
